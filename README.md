@@ -1,0 +1,92 @@
+# GapBell · 间隔铃
+
+**随机提示音专注法（Gap Effect / 神经重放微休息）** 的禅意极简单页工具。
+零构建、原生 ES Module；PC 与移动端自适应。
+
+> 90/20 超昼夜节律 + 随机 3~5 分钟触发 10 秒闭眼微休息 + 可变间隔强化。
+> 防焦虑设计：专注时**不显示**距离下一次随机响铃还剩几秒，只显示主倒计时与已完成的微休息圆点。
+
+## 目录结构（严格按需求）
+
+```
+index.html              极简护眼深色主界面
+css/custom.css          磨砂玻璃 / 优雅滑块 / 暗场遮罩 / 等宽数字 / reduced-motion
+js/main.js              胶水层：title / 隐藏倒计时 / 快捷键 / 预览 / Wake Lock / 通知
+js/scheduler.js         状态机 + 随机调度器（Date.now() 绝对时间戳差值）
+js/timer-worker.js      独立 Worker，每 200ms 心跳
+js/audio.js             纯 Web Audio：双提示音盲辨 / 3 音色 / 3 通道白噪音 / Ducking
+js/vfx.js               GSAP 呼吸光环 / 暗场进度光球 / 状态弹性过渡
+js/stats.js             localStorage + Chart.js + 回神盲打
+```
+
+## 外联资源
+
+`index.html` 按要求引入 Tailwind v4 Play CDN、GSAP 3.13.0、Lucide、Chart.js、
+Google Fonts（Inter / JetBrains Mono / Noto Sans SC）。
+
+**关键取舍**：核心布局与视觉全由 `custom.css` 承担，Tailwind 只作工具类增强；
+GSAP / Chart.js / Lucide 都写了降级路径（WAAPI / 纯文本 / 文字兜底）。
+所以 CDN 不可达时页面仍可用，不会白屏 —— 这是「零构建 + 外联」组合的必要条件。
+
+## 与实验田组件的对接（不滥用）
+
+对齐 `md3e-try` 的 `--md-sys-color-*` 角色、状态层 `0.08/0.12/0.12`、
+M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurface 的 CSS 版、
+以及 R53 考证过的**折角 snackbar**（用于「回神盲打」6 秒小条）。
+
+**严格遵守实验田根目录 `形状库与加载器滥用禁令.md`**：
+不引入 35 形状库、不铺背景拼贴、不给形状绑语义、不加载 `M3LoadingIndicator`
+与 7 形逐帧 Morph。呼吸光环是状态机驱动的持续氛围动画，不是加载器；
+进度光球由 `MICRO_BREAK` 状态触发，不是装饰性形变。关卡秒开，无需任何加载组件。
+
+## 状态机与调度
+
+`IDLE | FOCUS | MICRO_BREAK | LONG_BREAK | PAUSED`。
+
+- 剩余时间 = `phaseEndsAt - Date.now()`，**绝不** `seconds--` 累加；
+- 暂停冻结 `frozenPhaseMs` 与 `frozenDelayMs`，恢复按 `now + frozen` 续接；
+- `nextDelay = minInterval + Math.random()*(maxInterval - minInterval)`；
+- **末尾保护**：主计时剩余 `<=45s`，或不足以容纳 `delay + microBreak + 30s` 缓冲时，
+  跳过最后一次微休息（防止刚闭眼主闹钟就响）；
+- 后台被降频时，`tick()` 一次性对齐边界但**不补放旧响铃**（10 秒从恢复时刻重算）。
+
+预设：入门 30/5–8/10s/5min、经典心流 50/3–5/10s/10min、90/20 90/3–5/10s/20min。
+自定义滑块校验 `min <= max` 且 `min >= 60s`。
+
+## 音频
+
+`Web Audio API` 纯合成，零外部音频文件（无 404 风险）。首次交互解锁 `AudioContext`。
+闭眼音温润低沉带向下泛音衰减，睁眼音清脆轻快带微上扬双音，整轮结束是明亮三和弦钟声。
+三套音色：西藏颂钵 / 禅意木鱼 / 清晨水滴，设置面板可试听。
+
+三通道程序化白噪音（温柔雨声 / 深海粉红噪 / 温暖棕噪）各自独立音量 + 主静音；
+微休息时 0.8s 平滑淡出至当前音量 35%，结束 1.2s 回升（可开关）。
+所有渐变统一用 `linearRampToValueAtTime` / `exponentialRampToValueAtTime` 防咔哒声，
+进入 FOCUS 与重置时 `cleanupCues()` 淡出仍在响的提示音，不硬切、不泄漏节点。
+
+## 快捷键与预览
+
+`Space` 开始/暂停 · `Esc` 退出弹窗 · `M` 静音 · `1` 刚才在心流 · `2` 刚才走神了。
+显眼的【体验一次 10s 微休息】按钮可立刻跑完整套效果（双提示音 + 暗场光球 + 闪避），
+用独立预览流程实现，**不碰状态机时间戳**；运行中会先暂停本轮、结束后无缝 resume。
+
+移动端尝试 Wake Lock API（仅专注时）+ 可选 Notification API。
+在 Capacitor 壳里通过 `window.Capacitor.Plugins` 探测
+`ForegroundWake` / `AudioFocus` / `LocalNotifications` / `PredictiveBack`，
+浏览器里自动降级，业务代码无平台分支。
+
+## Pages 与 CI
+
+- `.github/workflows/deploy-pages.yml`：把 `index.html + css/ + js/` 收进 `_site`，
+  用 `actions/deploy-pages` 部署；站点内容是最小静态集，不含工程文件。
+- `.github/workflows/build-apk.yml`：CI 内生成 `www/`、`cap add android`、
+  接通用混合插件、`cap sync`、Gradle `assembleDebug`，上传 **APK Debug** artifact。
+  壳由 CI 动态生成，仓库不含 `android/` 与 `www/`（已 gitignore）。
+
+### APK 的如实留口
+
+网页外联 5 个 CDN，因此 APK Debug 是**在线壳**：AndroidManifest 由 Capacitor 默认带
+`android.permission.INTERNET`，WebView 联网加载这些资源。若需完全离线，
+应把 5 个源本地化进 `www/vendor/` 并改 `index.html` 引用 —— 那会偏离「引入稳定外联资源」
+的原始口径，故本轮不做。前台常驻通知与业务通知的渠道分工见
+`hybrid-app-plugin/docs/NOTIFICATIONS.md`。
