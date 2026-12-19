@@ -1,0 +1,80 @@
+name: build-apk-debug
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Capacitor toolchain
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      # 复用公开仓库的通用混合插件（同构 Java + WebPlugin 降级）
+      - name: Fetch reusable hybrid plugins
+        run: |
+          curl -fsSL https://github.com/ariefenv-hash/hybrid-app-plugin/archive/refs/heads/main.tar.gz -o /tmp/hybrid.tar.gz
+          mkdir -p /tmp/hybrid
+          tar -xzf /tmp/hybrid.tar.gz -C /tmp/hybrid --strip-components=1
+          test -f /tmp/hybrid/capacitor-foreground-wake/package.json
+          test -f /tmp/hybrid/capacitor-audio-focus/package.json
+
+      - name: Install plugins
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps --save \
+            /tmp/hybrid/capacitor-foreground-wake \
+            /tmp/hybrid/capacitor-audio-focus \
+            /tmp/hybrid/capacitor-system-insets \
+            /tmp/hybrid/capacitor-back-passthrough \
+            /tmp/hybrid/capacitor-predictive-back \
+            @capacitor/local-notifications
+
+      # webDir = www：由源码根目录精确复制，不改动交付物结构
+      - name: Assemble www
+        run: |
+          mkdir -p www/css www/js
+          cp index.html www/
+          cp css/custom.css www/css/
+          cp js/*.js www/js/
+          test -f www/index.html
+          test -f www/js/timer-worker.js
+          test -f www/js/main.js
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Verify web assets copied into APK sources
+        run: |
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/css/custom.css
+          test -f android/app/src/main/assets/public/js/timer-worker.js
+          grep -q 'js/main.js' android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/capacitor.plugins.json
+
+      - name: Assemble debug APK
+        run: cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Verify APK exists
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          ls -l android/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gapbell-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

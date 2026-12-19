@@ -1,0 +1,19 @@
+{
+  "name": "gapbell",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GapBell · 间隔铃 —— 随机提示音专注法单页工具；网页零构建，package.json 仅供 CI / Capacitor APK Debug 使用",
+  "scripts": {
+    "cap:add": "cap add android",
+    "cap:sync": "cap sync android",
+    "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug --no-daemon"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/cli": "8.6.2"
+  }
+}

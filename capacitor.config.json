@@ -1,0 +1,10 @@
+{
+  "appId": "com.gapbell.app",
+  "appName": "间隔铃",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "buildOptions": { "keystorePath": null }
+  }
+}

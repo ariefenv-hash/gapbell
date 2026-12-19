@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#141821" />
+  <meta name="description" content="GapBell · 间隔铃 —— 随机提示音专注法，90/20 超昼夜节律与 10 秒闭眼微休息。" />
+  <title>GapBell · 间隔铃</title>
+
+  <!-- 1. Tailwind CSS v4 Play CDN：仅作布局工具类增强；核心视觉由 custom.css 承担，离线亦可用 -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <!-- 2. GSAP：光球呼吸 / 暗场渐变 / 状态过渡 / 弹窗动效 -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <!-- 3. Lucide 矢量图标 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 4. Chart.js：专注记录与心流/走神分布图 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- 5. Google Fonts：Inter / JetBrains Mono（等宽防抖）/ Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/custom.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <div class="app" id="app">
+    <!-- ===== 顶栏：模式切换 + 统计 / 设置 ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">GapBell<span class="brand-sub"> · 间隔铃</span></span>
+      </div>
+
+      <div class="preset-tabs" id="preset-tabs" role="tablist" aria-label="专注预设">
+        <button class="preset-tab is-active" data-preset="starter" role="tab" aria-selected="true">入门</button>
+        <button class="preset-tab" data-preset="classic" role="tab" aria-selected="false">经典心流</button>
+        <button class="preset-tab" data-preset="ultradian" role="tab" aria-selected="false">90/20</button>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-stats" aria-label="统计记录" title="统计记录">
+          <i data-lucide="chart-no-axes-column" aria-hidden="true"></i><span class="btn-fallback">统计</span>
+        </button>
+        <button class="icon-btn" id="btn-settings" aria-label="设置" title="设置">
+          <i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="btn-fallback">设置</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== 中央：呼吸光环 + 主倒计时 ===== -->
+    <main class="stage" id="stage">
+      <div class="halo-wrap" id="halo-wrap" aria-hidden="true">
+        <div class="halo halo-outer" id="halo-outer"></div>
+        <div class="halo halo-mid" id="halo-mid"></div>
+        <div class="halo halo-core" id="halo-core"></div>
+      </div>
+
+      <section class="readout" aria-live="polite">
+        <div class="state-label" id="state-label">准备开始</div>
+        <div class="clock" id="clock"><span class="clock-num">30</span><span class="clock-sep">:</span><span class="clock-num">00</span></div>
+        <div class="clock-caption" id="clock-caption">一段安静的专注，随时会被温柔地打断</div>
+        <div class="dots" id="dots" aria-label="已完成的微休息"></div>
+        <div class="debug-line" id="debug-line" hidden>下次提示 · <span id="debug-next">—</span></div>
+      </section>
+    </main>
+
+    <!-- ===== 底部：控制按钮 + 白噪音抽屉 ===== -->
+    <footer class="dock">
+      <div class="controls">
+        <button class="btn btn-primary ripple" id="btn-start" aria-label="开始专注">
+          <i data-lucide="play" aria-hidden="true"></i><span>开始</span>
+        </button>
+        <button class="btn btn-tonal ripple" id="btn-preview" aria-label="体验一次 10 秒微休息">
+          <i data-lucide="eye-off" aria-hidden="true"></i><span>体验一次 10s 微休息</span>
+        </button>
+        <button class="btn btn-ghost ripple" id="btn-reset" aria-label="重置本轮">
+          <i data-lucide="rotate-ccw" aria-hidden="true"></i><span>重置</span>
+        </button>
+      </div>
+
+      <div class="mixer">
+        <div class="mixer-head" id="mixer-head" role="button" tabindex="0" aria-expanded="false" aria-controls="mixer-body">
+          <span class="mixer-title"><i data-lucide="audio-lines" aria-hidden="true"></i> 白噪音混音</span>
+          <span class="mixer-right">
+            <button class="mini-btn ripple" id="btn-mute" aria-label="静音" aria-pressed="false" title="静音 (M)">
+              <i data-lucide="volume-2" aria-hidden="true"></i>
+            </button>
+            <i class="chev" data-lucide="chevron-up" aria-hidden="true"></i>
+          </span>
+        </div>
+        <div class="mixer-body" id="mixer-body" hidden>
+          <div class="ch" data-ch="rain">
+            <div class="ch-top"><span>温柔雨声</span><span class="ch-val" id="val-rain">20%</span></div>
+            <input class="slider" id="sl-rain" type="range" min="0" max="100" value="20" aria-label="温柔雨声音量" />
+          </div>
+          <div class="ch" data-ch="pink">
+            <div class="ch-top"><span>深海粉红噪音</span><span class="ch-val" id="val-pink">0%</span></div>
+            <input class="slider" id="sl-pink" type="range" min="0" max="100" value="0" aria-label="深海粉红噪音音量" />
+          </div>
+          <div class="ch" data-ch="brown">
+            <div class="ch-top"><span>温暖棕噪 · 低频壁炉</span><span class="ch-val" id="val-brown">0%</span></div>
+            <input class="slider" id="sl-brown" type="range" min="0" max="100" value="0" aria-label="温暖棕噪音量" />
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="duck-toggle" checked />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>微休息时自动闪避（世界安静 10 秒）</span>
+          </label>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===== 全屏暗场微休息遮罩 ===== -->
+  <div class="micro-veil" id="micro-veil" hidden aria-hidden="true">
+    <div class="micro-orb">
+      <svg viewBox="0 0 200 200" class="orb-svg" aria-hidden="true">
+        <defs>
+          <radialGradient id="orbGrad" cx="50%" cy="45%" r="60%">
+            <stop offset="0%" stop-color="#ffe8c4" stop-opacity="0.95" />
+            <stop offset="60%" stop-color="#e8b877" stop-opacity="0.42" />
+            <stop offset="100%" stop-color="#e8b877" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <circle class="orb-fill" cx="100" cy="100" r="62" fill="url(#orbGrad)" />
+        <circle class="orb-track" cx="100" cy="100" r="74" fill="none" stroke="rgba(255,232,196,.14)" stroke-width="1.5" />
+        <circle class="orb-progress" id="orb-progress" cx="100" cy="100" r="74" fill="none"
+                stroke="#e8b877" stroke-width="2.5" stroke-linecap="round"
+                transform="rotate(-90 100 100)" />
+      </svg>
+    </div>
+    <p class="micro-hint">闭上眼睛，什么都别看，让大脑重放 10 秒</p>
+    <div class="micro-count" id="micro-count">10</div>
+  </div>
+
+  <!-- ===== 回神盲打小条（折角 snackbar，R53 同源） ===== -->
+  <div class="snack" id="snack" hidden>
+    <span class="snack-text">刚才这 10 秒 ——</span>
+    <button class="snack-key ripple" data-recall="flow"><kbd>1</kbd> 刚才在心流</button>
+    <button class="snack-key ripple" data-recall="wander"><kbd>2</kbd> 刚才走神了</button>
+  </div>
+
+  <!-- ===== 设置弹窗 ===== -->
+  <div class="modal" id="modal-settings" hidden>
+    <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">设置</h2>
+        <button class="icon-btn" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <div class="field-top"><label for="set-focus">专注时长</label><span class="field-val" id="v-focus">30 分钟</span></div>
+          <input class="slider" id="set-focus" type="range" min="5" max="120" step="5" value="30" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label for="set-min">随机间隔下限</label><span class="field-val" id="v-min">5 分钟</span></div>
+          <input class="slider" id="set-min" type="range" min="1" max="20" step="1" value="5" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label for="set-max">随机间隔上限</label><span class="field-val" id="v-max">8 分钟</span></div>
+          <input class="slider" id="set-max" type="range" min="1" max="20" step="1" value="8" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label for="set-micro">闭眼微休息</label><span class="field-val" id="v-micro">10 秒</span></div>
+          <input class="slider" id="set-micro" type="range" min="5" max="30" step="1" value="10" />
+        </div>
+        <div class="field">
+          <div class="field-top"><label for="set-long">大休息</label><span class="field-val" id="v-long">5 分钟</span></div>
+          <input class="slider" id="set-long" type="range" min="1" max="40" step="1" value="5" />
+        </div>
+        <p class="field-warn" id="config-warn" hidden>下限不得大于上限，且不得小于 60 秒。</p>
+
+        <div class="field">
+          <div class="field-top"><span>提示音音色</span></div>
+          <div class="seg" id="timbre-seg">
+            <button class="seg-btn is-active" data-timbre="bowl">西藏颂钵</button>
+            <button class="seg-btn" data-timbre="wood">禅意木鱼</button>
+            <button class="seg-btn" data-timbre="drop">清晨水滴</button>
+          </div>
+          <div class="seg-actions">
+            <button class="btn btn-tonal btn-sm ripple" id="btn-try-start">试听开始音</button>
+            <button class="btn btn-tonal btn-sm ripple" id="btn-try-end">试听结束音</button>
+          </div>
+        </div>
+
+        <label class="switch-row"><input type="checkbox" id="set-debug" /><span class="switch-track" aria-hidden="true"></span><span>调试：显示下次随机提示倒计时</span></label>
+        <label class="switch-row"><input type="checkbox" id="set-notify" /><span class="switch-track" aria-hidden="true"></span><span>允许系统通知（可选）</span></label>
+        <div class="quick-facts" id="quick-facts"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost ripple" id="btn-restore">恢复当前预设</button>
+        <button class="btn btn-primary ripple" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 统计弹窗 ===== -->
+  <div class="modal" id="modal-stats" hidden>
+    <div class="modal-card glass modal-wide" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+      <div class="modal-head">
+        <h2 id="stats-title">专注记录</h2>
+        <button class="icon-btn" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="stat-cards" id="stat-cards"></div>
+        <div class="chart-box"><div class="chart-title">最近会话 · 心流 / 走神分布</div><canvas id="chart-flow" height="180"></canvas><div class="chart-fallback" id="chart-flow-fallback" hidden></div></div>
+        <div class="chart-box"><div class="chart-title">每日累计专注时长（分钟）</div><canvas id="chart-daily" height="180"></canvas><div class="chart-fallback" id="chart-daily-fallback" hidden></div></div>
+        <p class="stat-note">按 <kbd>1</kbd> / <kbd>2</kbd> 盲打记录刚才那 10 秒；不记录也不影响本轮。</p>
+      </div>
+      <div class="modal-foot"><button class="btn btn-primary ripple" data-close>完成</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
