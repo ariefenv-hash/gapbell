@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -78,6 +81,36 @@ jobs:
           name: gradle-debug-log
           path: /tmp/gradle-debug.log
           if-no-files-found: ignore
+
+      # 本环境无法直连 azure blob artifact，额外把日志写回仓库便于定位
+      - name: Publish gradle log to repo on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.request
+          log = open('/tmp/gradle-debug.log', 'rb').read()
+          url = f"https://api.github.com/repos/{os.environ['REPO']}/contents/docs/ci-logs/gradle-debug.log"
+          h = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+               'Accept': 'application/vnd.github+json', 'User-Agent': 'gapbell-ci'}
+          req = urllib.request.Request(url, headers=h)
+          sha = None
+          try:
+              with urllib.request.urlopen(req, timeout=60) as f:
+                  sha = json.load(f).get('sha')
+          except Exception:
+              pass
+          body = {'message': '[skip ci] CI #' + os.environ['RUN_NUMBER'] + ' gradle log',
+                  'content': base64.b64encode(log).decode(), 'branch': 'main'}
+          if sha: body['sha'] = sha
+          r = urllib.request.Request(url, headers={**h, 'Content-Type': 'application/json'},
+                                     method='PUT', data=json.dumps(body).encode())
+          with urllib.request.urlopen(r, timeout=90) as f:
+              print('published', json.load(f).get('content', {}).get('sha'))
+          PY
 
       - name: Verify APK exists
         run: |
