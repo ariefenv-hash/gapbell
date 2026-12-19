@@ -66,7 +66,18 @@ jobs:
           test -f android/app/src/main/assets/capacitor.plugins.json
 
       - name: Assemble debug APK
-        run: cd android && ./gradlew assembleDebug --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          cd android && ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-debug.log
+
+      - name: Upload gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-debug-log
+          path: /tmp/gradle-debug.log
+          if-no-files-found: ignore
 
       - name: Verify APK exists
         run: |
