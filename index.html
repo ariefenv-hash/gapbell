@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#141821" />
   <meta name="description" content="GapBell · 间隔铃 —— 随机提示音专注法，90/20 超昼夜节律与 10 秒闭眼微休息。" />
+  <!-- 入口 HTML 绝不缓存：静态资源由 scripts/assemble-site.py 注入内容版本号 ?v= 击穿缓存 -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>GapBell · 间隔铃</title>
 
   <!-- 1. Tailwind CSS v4 Play CDN：仅作布局工具类增强；核心视觉由 custom.css 承担，离线亦可用 -->
@@ -206,6 +210,7 @@
         <div class="quick-facts" id="quick-facts"></div>
       </div>
       <div class="modal-foot">
+        <span class="build-stamp">构建 <span id="build-stamp">dev</span></span>
         <button class="btn btn-ghost ripple" id="btn-restore">恢复当前预设</button>
         <button class="btn btn-primary ripple" data-close>完成</button>
       </div>

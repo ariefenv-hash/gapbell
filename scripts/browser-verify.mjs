@@ -3,7 +3,7 @@ const NO_STUB = process.env.NO_STUB === '1';
 const PW = process.env.PLAYWRIGHT_PATH || '/opt/yb/runtimes/node/24/lib/node_modules/playwright/index.mjs';
 const { chromium } = await import(PW);
 
-const BASE = 'http://127.0.0.1:8931/';
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8931/';
 const ok = [], bad = [], notes = [];
 const check = (c, m) => (c ? ok : bad).push(m);
 
@@ -26,7 +26,7 @@ page.on('response', (r) => { if (r.status() >= 400) httpBad.push(`${r.status()} 
 
 if (!NO_STUB) await page.route('**/*', async (route) => {
   const u = route.request().url();
-  if (u.startsWith('http://127.0.0.1:8931/')) return route.continue();
+  if (u.startsWith(BASE)) return route.continue();
   for (const [k, body] of Object.entries(STUBS)) {
     if (u.includes(k)) {
       const ct = k.includes('fonts') ? 'text/css' : 'application/javascript';
@@ -367,10 +367,25 @@ for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
   await page.click('#modal-settings [data-close]'); await page.waitForTimeout(250);
 }
 
+// 构建指纹：本地源码服务为 dev，装配后的 _site 必为 10 位内容版本号
+const stamp = await page.evaluate(() => document.getElementById('build-stamp').textContent.trim());
+check(stamp === 'dev' || /^[0-9a-f]{10}$/.test(stamp), `构建指纹可辨识 (${stamp})`);
+if (/^[0-9a-f]{10}$/.test(stamp)) {
+  const hrefs = await page.evaluate(() => ({
+    css: document.querySelector('link[rel=stylesheet][href^="css/"]').getAttribute('href'),
+    js: document.querySelector('script[type=module]').getAttribute('src'),
+    noStore: [...document.querySelectorAll('meta[http-equiv=Cache-Control]')]
+      .some(m => m.content.includes('no-store')),
+  }));
+  check(hrefs.css.includes(`?v=${stamp}`) && hrefs.js.includes(`?v=${stamp}`),
+    `线上资源引用与指纹同版本 (${stamp})`);
+  check(hrefs.noStore, '入口 HTML 不缓存');
+}
+
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机 30 项 · 静态自检 211 项 · 循环噪声 110 项 · 频谱 36 项`);
+notes.push(`状态机 30 项 · 静态自检 225 项 · 循环噪声 110 项 · 频谱 36 项 · 站点 24 项`);
 notes.push('真源派生断言 / 真实 DOM 几何 / 触控涟漪 / 双端弹窗 专项');
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);

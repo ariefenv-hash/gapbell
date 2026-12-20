@@ -178,6 +178,19 @@ check(has('docs/reference/mdc-1.14.0/materialswitch-strings.xml'), '真源副本
 check(has('docs/reference/mdc-1.14.0/slider-styles.xml'), '真源副本：slider styles');
 check(has('docs/reference/mdc-1.14.0/BaseSlider-excerpt.txt'), '真源副本：BaseSlider 关键方法');
 check(has('docs/AUDIT-R12.md'), '全盘审查与返工根因文档');
+// 第 13 轮：Pages 缓存击穿（部署 success 但浏览器仍拿旧 CSS 的实错）
+check(has('scripts/assemble-site.py'), '站点装配脚本存在');
+check(has('scripts/verify-site.mjs'), '站点版本化校验存在');
+check(html.includes('no-cache, no-store, must-revalidate'), '入口 HTML 禁用缓存');
+check(html.includes('id="build-stamp"'), '设置面板有可见构建指纹');
+check(css.includes('.build-stamp'), '构建指纹有弱化样式');
+const pg = read('.github/workflows/deploy-pages.yml');
+check(pg.includes('python3 scripts/assemble-site.py'), 'Pages CI 调用装配脚本');
+check(pg.includes('node scripts/verify-site.mjs'), 'Pages CI 校验版本化引用');
+check(pg.includes('verify-audio-spectrum.mjs'), 'Pages CI 接频谱验证');
+const asm = read('scripts/assemble-site.py');
+for (const k of ['sha256', '?v=', 'build-stamp', 'no-store', "import.meta.url", '裸引用'])
+  check(asm.includes(k), `装配脚本 ${k}`);
 
 // 全量核查：模块导出不得「定义了没消费」（纪律：改哪个板块就全量核查哪个板块）
 const ALL_SRC = FILES.map(read).join('\n');
@@ -215,9 +228,11 @@ for (const k of ["new Worker(new URL('./timer-worker.js'", 'document.title =',
 for (const k of ['deploy-pages.yml', 'build-apk.yml'])
   check(has('.github/workflows/' + k), `workflow ${k}`);
 const dp = read('.github/workflows/deploy-pages.yml');
-for (const k of ['_site', 'upload-pages-artifact', 'deploy-pages', 'timer-worker.js',
+for (const k of ['_site', 'upload-pages-artifact', 'deploy-pages',
                  'verify-audio-loop.mjs', 'verify-audio-spectrum.mjs'])
   check(dp.includes(k), `pages ${k}`);
+check(read('scripts/assemble-site.py').includes("JSDIR.glob('*.js')"),
+  '装配脚本覆盖全部 js（含 timer-worker.js）');
 const ba = read('.github/workflows/build-apk.yml');
 for (const k of ['cap add android', 'cap sync android', 'assembleDebug',
   'upload-artifact', 'hybrid-app-plugin', 'timer-worker.js'])

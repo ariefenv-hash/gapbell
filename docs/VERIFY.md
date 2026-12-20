@@ -4,12 +4,14 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，211 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，225 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
 | 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
 | 频谱 | `node scripts/verify-audio-spectrum.mjs` | FFT/Welch 倍频程斜率：白 0 / 粉 -3 / 棕 -6 dB/oct、雨滴共振带、低频壁炉感，36 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，88 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，88 项 |
+| 站点 | `python3 scripts/assemble-site.py` + `node scripts/verify-site.mjs` | `_site` 内容版本化装配：缓存击穿、引用闭合、指纹可见、源码↔站点一致，24 项 |
+| 线上形态 | `BASE_URL=http://127.0.0.1:8932/ NO_STUB=1 node scripts/browser-verify.mjs` | 对装配后的 `_site` 跑完整真浏览器套件，91 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，91 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，91 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
@@ -47,6 +49,43 @@
 「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
 `browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
 Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
+
+## 第 13 轮：Pages「部署成功但页面没变」的缓存击穿
+
+**症状**：`deploy-pages` #7 全绿、`8711616` 已推，但用户 09:11 在
+`ariefenv-hash.github.io/gapbell/` 看到的开关小球仍是**顶满轨道的旧样式**；
+实验田 `md3e-try` 的 `AospExpressiveSwitch` 展示（24dp 圆 / 52×32dp 轨道，
+圆右缘留 4dp）是对的参照。
+
+**真因**：不是代码没改，也不是抄错版本 —— 是 `index.html` 引用
+`css/custom.css` / `js/main.js` **没有版本号**。GitHub Pages 对静态资源给
+`max-age=600`，移动端 Chrome 还会启发式缓存；部署成功只换了服务器上的字节，
+浏览器在缓存窗口内刷新仍取旧 CSS。上一轮所有「线上 20 文件逐位一致」的
+核对都是**从仓库侧**做的，恰恰漏了「客户端实际加载哪个 URL」这一层。
+
+**修法（零构建，CI 内完成，仓库源码结构不变）**：
+1. `scripts/assemble-site.py` 装配 `_site/`：版本号 = 所有 css/js 内容
+   sha256 前 10 位；把 `index.html` 的 CSS/JS 引用、4 条静态 import、
+   `new URL('./timer-worker.js', import.meta.url)` 全部注入 `?v=<hash>`；
+   并把设置面板底栏的 `<span id="build-stamp">dev</span>` 换成该 hash。
+2. `index.html` 入口加 `Cache-Control: no-cache, no-store, must-revalidate`
+   与 Pragma/Expires，保证 HTML 本身不会被缓存。
+3. 构建指纹放在**不需滚动即可见**的底栏左侧（初版放在 modal-body 末尾，
+   自查截图时发现要滚动才看得到，已移到 modal-foot）。用户打开设置就能
+   一眼确认自己看的是哪一版，不用再靠猜。
+4. `scripts/verify-site.mjs` 校验版本一致、裸引用为 0、资源存在、
+   源码↔站点除引用改写外逐字一致；Pages CI 装配后紧接着跑。
+5. `browser-verify.mjs` 支持 `BASE_URL`，对装配后的 `_site` 独立跑完整套件，
+   并断言资源引用与指纹同版本。
+
+**验证**：装配后站点 `version fbc3c5ff23`，真浏览器量得
+`thumb box 32 / scale 0.75 / 可见圆 24 / 轨道高 32` —— 与实验田组件展示、
+与 MDC 1.14.0 `strings.xml` 的 `A12,12` 一致，不再顶满。
+静态 225 / 站点 24 / 线上形态 91，全绿。
+
+**留口**：本沙盒出口对 `github.io` 整域 403，无法直接 GET 线上页复核；
+依据是新 CI 两个步骤全绿 + 装配站点真浏览器逐项验证。用户侧若旧标签页
+仍显示无指纹的旧设置面板，**强制刷新一次**即可，之后版本号机制保证不再复发。
 
 ## 第 12 轮：全盘审查 + 真源链闭合 + 触控涟漪 + 音频仿真
 

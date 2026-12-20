@@ -42,19 +42,13 @@ jobs:
         run: |
           for f in js/*.js; do node --check "$f"; done
 
-      # 站点只收最小静态集，不含工程文件 / android 壳 / 依赖
-      - name: Assemble static site
-        run: |
-          mkdir -p _site/css _site/js
-          cp index.html _site/
-          cp css/custom.css _site/css/
-          cp js/*.js _site/js/
-          test -f _site/index.html
-          test -f _site/css/custom.css
-          test -f _site/js/main.js
-          test -f _site/js/timer-worker.js
-          test -f _site/js/scheduler.js
-          test ! -f _site/package.json
+      # 站点只收最小静态集，不含工程文件 / android 壳 / 依赖；
+      # 资源引用注入内容版本号 ?v=，避免 Pages CDN / 移动端 Chrome 缓存旧 CSS
+      - name: Assemble versioned static site
+        run: python3 scripts/assemble-site.py
+
+      - name: Verify versioned references
+        run: node scripts/verify-site.mjs
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

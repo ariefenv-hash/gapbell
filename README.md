@@ -116,6 +116,13 @@ Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_s
 `LocalNotifications` 分支会在插件存在时自动启用，无需改业务代码。
 
 
+## 第 13 轮 · 版本号与构建指纹
+
+Pages 站点由 `scripts/assemble-site.py` 装配，所有本地资源引用注入内容
+`?v=<sha256 前 10 位>`；入口 HTML `no-store`；设置底栏显示**构建指纹**。
+这样部署后必然击穿 CDN/浏览器缓存，且能一眼看出当前是哪一版。
+详见 `docs/VERIFY.md` 第 13 轮。
+
 ## 第 12 轮全盘审查
 
 `docs/AUDIT-R12.md` 记录了版本裁决、**五条反复返工根因**（自引用断言、
