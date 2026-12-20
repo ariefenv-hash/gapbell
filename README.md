@@ -66,9 +66,12 @@ Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_s
 
 `Web Audio API` 纯合成，零外部音频文件（无 404 风险）。首次交互解锁 `AudioContext`。
 闭眼音温润低沉带向下泛音衰减，睁眼音清脆轻快带微上扬双音，整轮结束是明亮三和弦钟声。
-三套音色：西藏颂钵 / 禅意木鱼 / 清晨水滴，设置面板可试听。
+三套音色物理化：颂钵近频模态拍频与泛音分层衰减、木鱼短腔体共振、水滴上扬 chirp；
+程序化房间脉冲响应混响（零外部文件）。设置面板可试听。
 
-三通道程序化白噪音（温柔雨声 / 深海粉红噪 / 温暖棕噪）各自独立音量 + 主静音；
+三通道按声学仿真建模：雨幕+风调制+泊松雨滴阻尼共振、Paul Kellet 粉噪 -3dB/oct
++ 水下涌动、棕噪漏积分 -6dB/oct + DC 阻断 + 壁炉噼啪；由
+`verify-audio-spectrum.mjs` 用 FFT/Welch 核验斜率。各自独立音量 + 主静音；
 循环用 50ms **crossfade** 把头部渐变回波形，使 `out[0]` 是 `out[len-1]` 的下一帧，
 不再是「首尾各自淡到 0」造成的每 4 秒一次音量凹陷与滤波器状态跳变
 （`generateLoopNoise()` 纯函数，由 `scripts/verify-audio-loop.mjs` 数值核验）；
@@ -111,3 +114,10 @@ Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_s
 需要宿主根 `build.gradle` 额外挂 Kotlin Gradle 插件；为一个可选能力给零构建模板加
 原生构建配置不划算。网页 `Notification API` 与 `notify()` 的能力探测已完整实现，
 `LocalNotifications` 分支会在插件存在时自动启用，无需改业务代码。
+
+
+## 第 12 轮全盘审查
+
+`docs/AUDIT-R12.md` 记录了版本裁决、**五条反复返工根因**（自引用断言、
+真源链未闭合、缩略图当放大图、单点补丁、只读 CSS 文本不量渲染结果）、
+全盘审查清单与新纪律。真源副本在 `docs/reference/mdc-1.14.0/`。

@@ -1,0 +1,63 @@
+MDC-Android 1.14.0 BaseSlider.java 关键行摘录（完整文件 159938 B，按需从上游取）
+来源：https://raw.githubusercontent.com/material-components/material-components-android/1.14.0/lib/java/com/google/android/material/slider/BaseSlider.java
+
+L159:  *   <li>{@code thumbTrackGapSize}: The size of the gap between the thumb and the track.
+L179:  *   <li>{@code trackInsideCornerSize}: The corner size on the inside of the track (visible with
+L181:  *   <li>{@code trackStopIndicatorSize}: The size of the stop indicator at the edges of the track.
+L218:  * @attr ref com.google.android.material.R.styleable#Slider_thumbTrackGapSize
+L236:  * @attr ref com.google.android.material.R.styleable#Slider_trackInsideCornerSize
+L237:  * @attr ref com.google.android.material.R.styleable#Slider_trackStopIndicatorSize
+L346:   private int thumbTrackGapSize;
+L350:   private int trackStopIndicatorSize;
+L352:   private int trackInsideCornerSize;
+L642:     setThumbTrackGapSize(a.getDimensionPixelSize(R.styleable.Slider_thumbTrackGapSize, 0));
+L644:         a.getDimensionPixelSize(R.styleable.Slider_trackStopIndicatorSize, 0));
+L647:     setTrackInsideCornerSize(a.getDimensionPixelSize(R.styleable.Slider_trackInsideCornerSize, 0));
+L674:         a.getDimensionPixelSize(R.styleable.Slider_tickRadiusActive, trackStopIndicatorSize / 2));
+L676:         a.getDimensionPixelSize(R.styleable.Slider_tickRadiusInactive, trackStopIndicatorSize / 2));
+L2080:    * @attr ref com.google.android.material.R.styleable#Slider_thumbTrackGapSize
+L2083:     return thumbTrackGapSize;
+L2090:    * @attr ref com.google.android.material.R.styleable#Slider_thumbTrackGapSize
+L2092:   public void setThumbTrackGapSize(@Px int thumbTrackGapSize) {
+L2093:     if (this.thumbTrackGapSize == thumbTrackGapSize) {
+L2096:     this.thumbTrackGapSize = thumbTrackGapSize;
+L2104:    * @attr ref com.google.android.material.R.styleable#Slider_trackStopIndicatorSize
+L2107:     return trackStopIndicatorSize;
+L2114:    * @attr ref com.google.android.material.R.styleable#Slider_trackStopIndicatorSize
+L2116:   public void setTrackStopIndicatorSize(@Px int trackStopIndicatorSize) {
+L2117:     if (this.trackStopIndicatorSize == trackStopIndicatorSize) {
+L2120:     this.trackStopIndicatorSize = trackStopIndicatorSize;
+L2121:     stopIndicatorPaint.setStrokeWidth(trackStopIndicatorSize);
+L2157:    * @attr ref com.google.android.material.R.styleable#Slider_trackInsideCornerSize
+L2160:     return trackInsideCornerSize;
+L2167:    * @attr ref com.google.android.material.R.styleable#Slider_trackInsideCornerSize
+L2170:     if (this.trackInsideCornerSize == cornerSize) {
+L2173:     this.trackInsideCornerSize = cornerSize;
+L2779:     drawInactiveTracks(canvas, trackWidth, yCenter);
+L2789:     maybeDrawStopIndicator(canvas, yCenter);
+L2822:   private void drawInactiveTracks(@NonNull Canvas canvas, int width, int yCenter) {
+L2829:       leftGapSize = thumbTrackGapSize;
+L2845:       rightGapSize = thumbTrackGapSize;
+L2874:     updateTrack(canvas, inactiveTrackPaint, rect, getTrackCornerSize(), direction);
+L2948:       updateTrack(canvas, activeTrackPaint, activeTrackRect, trackCornerSize, direction);
+L2959:       return max(currentX, trackInsideCornerSize);
+L2971:       return max(trackWidth - currentX, trackInsideCornerSize);
+L3048:     return thumbTrackGapSize > 0;
+L3058:       return thumbTrackGapSize - delta / 2;
+L3060:     return thumbTrackGapSize;
+L3071:   private void updateTrack(
+L3083:         rightCornerSize = trackInsideCornerSize;
+L3086:         leftCornerSize = trackInsideCornerSize;
+L3089:         leftCornerSize = trackInsideCornerSize;
+L3090:         rightCornerSize = trackInsideCornerSize;
+L3190:   private void drawTicks(int from, int to, Canvas canvas, Paint paint) {
+L3193:       if (isOverlappingThumb(coordinateToCheck)
+L3201:   private boolean isOverlappingThumb(float tickCoordinate) {
+L3214:     return tickCoordinate >= trackCenter - thumbTrackGapSize
+L3215:         && tickCoordinate <= trackCenter + thumbTrackGapSize;
+L3218:   private void maybeDrawStopIndicator(@NonNull Canvas canvas, int yCenter) {
+L3219:     if (trackStopIndicatorSize <= 0 || values.isEmpty()) {
+L3225:       drawStopIndicator(canvas, valueToX(valueTo), yCenter);
+L3229:       drawStopIndicator(canvas, valueToX(valueFrom), yCenter);
+L3233:   private void drawStopIndicator(@NonNull Canvas canvas, float x, float y) {
+L3465:       defaultThumbTrackGapSize = thumbTrackGapSize;

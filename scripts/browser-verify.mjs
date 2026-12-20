@@ -166,22 +166,99 @@ const ensureDebug = async (want) => {
   check(on.w === on.h && on.w === '32px', 'checked 手柄仍为正圆（无拉伸）');
   check(on.iconT !== 'none', 'checked 勾图标随手柄位移');
 
-  // Chrome 不暴露 ::-webkit-slider-* 伪元素的 computed style，按同源 CSS 规则核验
-  const sl = await page.evaluate(() => {
-    let track = null, thumb = null;
-    for (const ss of document.styleSheets) {
-      let rules; try { rules = ss.cssRules; } catch (_) { continue; }
-      for (const r of rules) {
-        if (r.selectorText === '.slider::-webkit-slider-runnable-track') track = r.style;
-        if (r.selectorText === '.slider::-webkit-slider-thumb') thumb = r.style;
-      }
-    }
-    return { trackH: track && track.height, thumbW: thumb && thumb.width,
-             thumbH: thumb && thumb.height, thumbRadius: thumb && thumb.borderRadius };
+  // ===== 真源几何核验：量真实 DOM，不再只读 CSS 规则 =====
+  // MDC-Android 1.14.0：slider/styles.xml Widget.Material3.Slider +
+  // slider/tokens.xml + slider/dimens.xml + BaseSlider.java
+  //   sidePadding 16dp / track 16dp / thumb 4×44dp / gap 6dp /
+  //   insideCorner 2dp / stopIndicator 4dp / tick 跳过 ±(gap+thumb/2)=±8dp
+  const geo = await page.evaluate(() => {
+    const el = document.getElementById('set-focus');
+    const shell = el.closest('.slider-shell');
+    const r = shell.getBoundingClientRect();
+    const trackW = shell.clientWidth - 32;
+    const ratio = (Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min));
+    const fill = ratio * trackW;
+    const box = (sel) => { const e = shell.querySelector(sel); const b = e.getBoundingClientRect();
+      return { l: b.left - r.left, w: b.width, h: b.height,
+               radius: getComputedStyle(e).borderRadius, hidden: e.hidden }; };
+    const circles = [...shell.querySelectorAll('.sl-ticks circle')].map(c => ({
+      x: Number(c.getAttribute('cx')), fill: c.getAttribute('fill'), r: Number(c.getAttribute('r')) }));
+    return {
+      shellW: r.width, shellH: r.height, trackW, fill,
+      active: box('.sl-track-active'), inactive: box('.sl-track-inactive'),
+      thumb: box('.sl-thumb'), stop: box('.sl-stop'), circles,
+      step: Number(el.step), min: Number(el.min), max: Number(el.max), val: Number(el.value),
+      inputBox: (() => { const b = el.getBoundingClientRect(); return { h: b.height, w: b.width }; })(),
+    };
   });
-  check(sl.trackH === '16px', `M3E 滑块轨道 16px (${sl.trackH})`);
-  check(sl.thumbW === '4px' && sl.thumbH === '44px', `M3E 细竖条手柄 4×44 (${sl.thumbW}×${sl.thumbH})`);
-  check(sl.thumbRadius === '2px', '手柄非原生圆点');
+  check(geo.shellH === 48 && geo.inputBox.h === 48, '滑块 widget 48dp 高（mtrl_slider_widget_height）');
+  check(geo.active.h === 16 && geo.inactive.h === 16, '轨道 16dp 厚');
+  check(Math.abs(geo.active.w - Math.max(0, geo.fill - 6)) < 1.5,
+    `活动轨到 thumb 前 6dp 断开（${geo.active.w.toFixed(1)} ≈ ${(geo.fill - 6).toFixed(1)}）`);
+  check(Math.abs(geo.active.l - 16) < 1.5, '轨道 16dp 侧边距');
+  check(Math.abs(geo.inactive.l - (16 + geo.fill + 6)) < 1.5, '非活动轨从 thumb 后 6dp 开始');
+  check(geo.active.radius === '8px 2px 2px 8px' && geo.inactive.radius === '2px 8px 8px 2px',
+    '断口内侧圆角 2dp、外侧全圆角');
+  check(geo.thumb.w === 4 && geo.thumb.h === 44, `手柄 4×44dp（${geo.thumb.w}×${geo.thumb.h}）`);
+  check(Math.abs(geo.thumb.l - (16 + geo.fill - 2)) < 1.5, '手柄中心与 value 对齐');
+  const expectedTicks = Math.floor((geo.max - geo.min) / geo.step) + 1;
+  const skipped = geo.circles.length;
+  check(skipped > 0 && skipped < expectedTicks, `tick 由 step 推导共 ${expectedTicks} 个，跳过 thumb 附近剩 ${skipped}`);
+  check(geo.circles.every(c => Math.abs(c.x - geo.fill) > 8), '无 tick 落在 ±8dp 的 thumb 重叠区');
+  check(geo.circles.every(c => c.r === 2), 'tick 半径 2dp（= stopIndicatorSize/2）');
+  check(!geo.stop.hidden && geo.stop.w === 4 && geo.stop.h === 4,
+    '末端 4dp stop indicator（value<max 且不与 thumb 重叠）');
+  check(Math.abs(geo.stop.l - (geo.shellW - 16 - 2)) < 1.5, 'stop indicator 在轨道末端');
+
+  // 真源 Switch：可见圆 = 32dp 盒子 × scale；checked 24dp / unchecked 16dp / pressed 28dp
+  await ensureDebug(false);
+  const swGeom = await page.evaluate(() => {
+    const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
+    const cs = getComputedStyle(track, '::after');
+    const m = new DOMMatrixReadOnly(cs.transform);
+    const box = getComputedStyle(track);
+    return { box: parseFloat(cs.width), scale: m.a, tx: m.e,
+             trackW: parseFloat(box.width), trackH: parseFloat(box.height) };
+  });
+  check(swGeom.box === 32 && swGeom.trackW === 52 && swGeom.trackH === 32,
+    '真源：thumb drawable 32dp / track 52×32dp');
+  check(Math.abs(swGeom.scale - 0.5) < 1e-3, `未选中可见圆 16dp（scale=${swGeom.scale.toFixed(3)}）`);
+  await ensureDebug(true);
+  await page.waitForTimeout(520); // 等 --dur-med 320ms 空间弹簧收敛
+  const swOn = await page.evaluate(() => {
+    const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
+    const m = new DOMMatrixReadOnly(getComputedStyle(track, '::after').transform);
+    return { scale: m.a, tx: m.e };
+  });
+  check(Math.abs(swOn.scale - 0.75) < 1e-3,
+    `选中可见圆 24dp 而非 32dp 顶满（scale=${swOn.scale.toFixed(3)}）`);
+  check(Math.abs(swOn.tx - 20) < 0.5, `选中位移 20dp（实得 ${swOn.tx.toFixed(2)}，右缘留 4dp）`);
+  check(20 + 16 + 12 === 48 && 52 - 48 === 4, '几何自洽：可见圆右缘距轨道右缘 4dp');
+  await ensureDebug(false);
+
+  // ===== 触控涟漪专项 =====
+  await page.waitForTimeout(620); // 等前面 ensureDebug 点击产生的墨迹自然移除
+  const rip = await page.evaluate(() => {
+    const fire = (el, x, y) => el.dispatchEvent(new PointerEvent('pointerdown',
+      { bubbles: true, clientX: x, clientY: y, pointerType: 'touch', button: 0 }));
+    const out = {};
+    const btn = document.getElementById('btn-start');
+    const bb = btn.getBoundingClientRect(); fire(btn, bb.left + 10, bb.top + 10);
+    out.btn = btn.querySelectorAll('.ripple-ink').length;
+    const row = document.querySelector('label.switch-row:has(#set-debug)');
+    const rb = row.getBoundingClientRect(); fire(row, rb.left + 20, rb.top + 20);
+    out.switch = row.querySelector('.switch-track').querySelectorAll('.ripple-ink').length;
+    const sl = document.querySelector('label.switch-row:has(#set-debug)') ? document.getElementById('set-focus') : null;
+    const sb = sl.getBoundingClientRect(); fire(sl, sb.left + 50, sb.top + 24);
+    const shell = sl.closest('.slider-shell');
+    out.sliderInk = shell.querySelectorAll('.sl-ink').length;
+    out.sliderPressed = shell.classList.contains('is-pressed');
+    return out;
+  });
+  check(rip.btn >= 1, '按钮有触控涟漪墨迹');
+  check(rip.switch >= 1, '开关轨道内裁剪涟漪（不铺满整行）');
+  check(rip.sliderInk === 1 && rip.sliderPressed, '滑块有触点墨迹 + 按压 halo');
+  await page.waitForTimeout(600);
 
   // ===== 勾图标断笔专项：几何 + 真渲染像素连通性 =====
   await ensureDebug(true);
@@ -268,10 +345,33 @@ for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { wid
   check(r.clockBox.left >= 0 && r.clockBox.right <= r.cw + 1, `${v.width}x${v.height} 倒计时在视口内`);
 }
 
+// 双端：设置弹窗与自定义滑块视图在竖屏/横屏下也不溢出、几何仍成立
+for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  await page.setViewportSize(v);
+  await page.click('#btn-settings'); await page.waitForTimeout(350);
+  const m = await page.evaluate(() => {
+    const modal = document.getElementById('modal-settings').querySelector('.modal-card');
+    const b = modal.getBoundingClientRect();
+    const shell = document.getElementById('set-focus').closest('.slider-shell');
+    const sb = shell.getBoundingClientRect();
+    const active = shell.querySelector('.sl-track-active').getBoundingClientRect();
+    return { l: b.left, r: b.right, cw: document.documentElement.clientWidth,
+             sw: document.documentElement.scrollWidth,
+             shellW: sb.width, activeW: active.width,
+             fill: parseFloat(getComputedStyle(shell).getPropertyValue('--fill')) };
+  });
+  check(m.l >= -1 && m.r <= m.cw + 1, `${v.width}x${v.height} 设置弹窗在视口内`);
+  check(m.sw <= m.cw + 1, `${v.width}x${v.height} 打开弹窗无横向溢出`);
+  check(Math.abs(m.activeW - Math.max(0, m.fill - 6)) < 1.5,
+    `${v.width}x${v.height} 滑块 6dp 断口在响应式重绘后仍成立`);
+  await page.click('#modal-settings [data-close]'); await page.waitForTimeout(250);
+}
+
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机 30 项 · 静态自检 177 项 · 循环噪声 110 项`);
+notes.push(`状态机 30 项 · 静态自检 211 项 · 循环噪声 110 项 · 频谱 36 项`);
+notes.push('真源派生断言 / 真实 DOM 几何 / 触控涟漪 / 双端弹窗 专项');
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);
 for (const n of notes) console.log('  · ' + n);

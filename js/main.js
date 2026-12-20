@@ -52,19 +52,27 @@ function refreshIcons() {
   document.body.classList.add('no-lucide');
 }
 
-/* ---------- 涟漪（状态层，非形状库） ---------- */
-document.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest && e.target.closest('.ripple');
-  if (!b) return;
-  const r = b.getBoundingClientRect();
+/* ---------- 触控涟漪（状态层，非形状库） ---------- */
+function spawnRipple(host, e, factor = 2.1) {
+  const r = host.getBoundingClientRect();
   const ink = document.createElement('span');
   ink.className = 'ripple-ink';
-  const size = Math.max(r.width, r.height) * 2.1;
+  const size = Math.max(r.width, r.height) * factor;
   ink.style.width = ink.style.height = size + 'px';
   ink.style.left = (e.clientX - r.left) + 'px';
   ink.style.top = (e.clientY - r.top) + 'px';
-  b.appendChild(ink);
+  host.appendChild(ink);
   setTimeout(() => ink.remove(), 560);
+  return ink;
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (!e.target.closest) return;
+  // 开关：墨迹落在 52×32 轨道内裁剪，不铺满整行、不遮挡文字
+  const row = e.target.closest('.switch-row');
+  if (row) { spawnRipple(row.querySelector('.switch-track'), e, 1.6); return; }
+  const b = e.target.closest('.ripple');
+  if (b) spawnRipple(b, e);
 });
 
 /* ---------- 原生能力（Wake Lock / Notification / Capacitor 插件） ---------- */
@@ -268,11 +276,102 @@ dom.btnReset.addEventListener('click', () => {
 });
 dom.btnPreview.addEventListener('click', runPreview);
 
+/* ---------- M3E Slider 视图 ----------
+ * 原生 <input type=range> 保留键盘/a11y/触摸命中，只作为透明交互层；
+ * 轨道、断口、tick、stop、thumb、涟漪由 DOM 视图按 MDC 1.14.0 真源几何绘制。
+ * 真源：slider/styles.xml（Widget.Material3.Slider）、slider/dimens.xml、BaseSlider.java。
+ *   trackSidePadding=16dp / trackHeight=16dp / thumb 4×44dp /
+ *   thumbTrackGapSize=6dp / trackInsideCornerSize=2dp / trackStopIndicatorSize=4dp
+ *   drawTicks: 按 step 推导坐标，跳过 thumb 附近 ±(gap + thumbWidth/2)=±8dp
+ *   maybeDrawStopIndicator: 仅当 value < max 时在轨道末端画 1 个 4dp 点
+ */
+const sliderViews = new Map();
+const SL = { side: 16, gap: 6, thumb: 4, track: 16 };
+
+function paintSlider(el) {
+  const v = sliderViews.get(el);
+  if (!v) return;
+  const { shell, ticksHolder, stop } = v;
+  const trackW = Math.max(1, shell.clientWidth - SL.side * 2);
+  const min = Number(el.min), max = Number(el.max), val = Number(el.value);
+  const ratio = max > min ? (val - min) / (max - min) : 0;
+  const fill = ratio * trackW;
+  shell.style.setProperty('--fill', fill + 'px');
+
+  const cs = getComputedStyle(shell);
+  const onPrimary = cs.getPropertyValue('--md-sys-color-on-primary').trim() || '#2a1e0e';
+  const onSecondary = cs.getPropertyValue('--md-sys-color-on-secondary-container').trim() || '#d6dbea';
+  const step = Math.max(1, Number(el.step) || 1);
+  const count = Math.floor((max - min) / step) + 1;
+  const overlap = SL.gap + SL.thumb / 2; // BaseSlider.isOverlappingThumb 的 threshold
+  let marks = '';
+  for (let i = 0; i < count; i++) {
+    const x = count > 1 ? (i / (count - 1)) * trackW : 0;
+    if (Math.abs(x - fill) <= overlap) continue; // 跳过 thumb 附近的 tick
+    const c = x < fill ? onPrimary : onSecondary;
+    marks += `<circle cx="${x.toFixed(2)}" cy="8" r="2" fill="${c}"/>`;
+  }
+  ticksHolder.style.width = trackW + 'px';
+  ticksHolder.innerHTML = `<svg width="${trackW}" height="16" viewBox="0 0 ${trackW} 16" aria-hidden="true">${marks}</svg>`;
+
+  // stop indicator：只在末端、且当前值未达 max、且不与 thumb 重叠时出现
+  stop.hidden = !(val < max && Math.abs(trackW - fill) > overlap);
+}
+
+function mountSliders() {
+  document.querySelectorAll('input.slider').forEach((el) => {
+    const shell = document.createElement('div');
+    shell.className = 'slider-shell';
+    el.parentNode.insertBefore(shell, el);
+    shell.appendChild(el);
+    const make = (cls) => {
+      const n = document.createElement('span');
+      n.className = cls; shell.appendChild(n); return n;
+    };
+    make('sl-track sl-track-active');
+    make('sl-track sl-track-inactive');
+    const ticksHolder = make('sl-ticks');
+    const stop = make('sl-stop');
+    make('sl-halo');
+    make('sl-thumb');
+    const view = { el, shell, ticksHolder, stop };
+    sliderViews.set(el, view);
+
+    // 触控涟漪：以 thumb 为中心的按压光晕 + 触点扩散墨迹（Web 侧反馈补强）
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      shell.classList.add('is-pressed');
+      const r = shell.getBoundingClientRect();
+      const ink = document.createElement('span');
+      ink.className = 'sl-ink';
+      const size = 96;
+      ink.style.width = ink.style.height = size + 'px';
+      ink.style.left = (e.clientX - r.left) + 'px';
+      ink.style.top = (e.clientY - r.top) + 'px';
+      ink.style.transform = 'translate(-50%, -50%) scale(.2)';
+      ink.style.opacity = '0.18';
+      shell.appendChild(ink);
+      setTimeout(() => ink.remove(), 460);
+    });
+    el.addEventListener('pointerup', () => shell.classList.remove('is-pressed'));
+    el.addEventListener('pointercancel', () => shell.classList.remove('is-pressed'));
+    el.addEventListener('blur', () => shell.classList.remove('is-pressed'));
+    paintSlider(el);
+  });
+  const repaint = () => { for (const el of sliderViews.keys()) paintSlider(el); };
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(repaint);
+    for (const { shell } of sliderViews.values()) ro.observe(shell);
+  } else window.addEventListener('resize', repaint);
+}
+
 /* ---------- 预设 / 设置 ---------- */
 function fillSlider(id, value) {
   const el = $(id);
   el.value = value;
+  // 保留百分比口径供旧断言/调试读取；视图实际用 paintSlider 计算的 px
   el.style.setProperty('--fill', ((value - el.min) / (el.max - el.min) * 100) + '%');
+  paintSlider(el);
 }
 function syncSlidersFromConfig(cfg) {
   fillSlider('set-focus', Math.round(cfg.focusMs / MIN));
@@ -546,6 +645,7 @@ function restorePrefs() {
 }
 
 /* ---------- 启动 ---------- */
+mountSliders();  // 必须先于 restorePrefs()/fillSlider()，否则视图还没挂上
 recall = stats.bindRecallPrompt(dom.snack, (kind) => {
   scheduler.recordRecall(kind);
   toast(kind === 'flow' ? '已记：刚才在心流' : '已记：刚才走神了');

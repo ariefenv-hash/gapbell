@@ -34,16 +34,16 @@
       </div>
 
       <div class="preset-tabs" id="preset-tabs" role="tablist" aria-label="专注预设">
-        <button class="preset-tab is-active" data-preset="starter" role="tab" aria-selected="true">入门</button>
-        <button class="preset-tab" data-preset="classic" role="tab" aria-selected="false">经典心流</button>
-        <button class="preset-tab" data-preset="ultradian" role="tab" aria-selected="false">90/20</button>
+        <button class="preset-tab ripple is-active" data-preset="starter" role="tab" aria-selected="true">入门</button>
+        <button class="preset-tab ripple" data-preset="classic" role="tab" aria-selected="false">经典心流</button>
+        <button class="preset-tab ripple" data-preset="ultradian" role="tab" aria-selected="false">90/20</button>
       </div>
 
       <div class="top-actions">
-        <button class="icon-btn" id="btn-stats" aria-label="统计记录" title="统计记录">
+        <button class="icon-btn ripple" id="btn-stats" aria-label="统计记录" title="统计记录">
           <i data-lucide="chart-no-axes-column" aria-hidden="true"></i><span class="btn-fallback">统计</span>
         </button>
-        <button class="icon-btn" id="btn-settings" aria-label="设置" title="设置">
+        <button class="icon-btn ripple" id="btn-settings" aria-label="设置" title="设置">
           <i data-lucide="sliders-horizontal" aria-hidden="true"></i><span class="btn-fallback">设置</span>
         </button>
       </div>
@@ -81,7 +81,7 @@
       </div>
 
       <div class="mixer">
-        <div class="mixer-head" id="mixer-head" role="button" tabindex="0" aria-expanded="false" aria-controls="mixer-body">
+        <div class="mixer-head ripple" id="mixer-head" role="button" tabindex="0" aria-expanded="false" aria-controls="mixer-body">
           <span class="mixer-title"><i data-lucide="audio-lines" aria-hidden="true"></i> 白噪音混音</span>
           <span class="mixer-right">
             <button class="mini-btn ripple" id="btn-mute" aria-label="静音" aria-pressed="false" title="静音 (M)">
@@ -149,7 +149,7 @@
     <div class="modal-card glass" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="modal-head">
         <h2 id="settings-title">设置</h2>
-        <button class="icon-btn" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
+        <button class="icon-btn ripple" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <div class="field">
@@ -177,9 +177,9 @@
         <div class="field">
           <div class="field-top"><span>提示音音色</span></div>
           <div class="seg" id="timbre-seg">
-            <button class="seg-btn is-active" data-timbre="bowl">西藏颂钵</button>
-            <button class="seg-btn" data-timbre="wood">禅意木鱼</button>
-            <button class="seg-btn" data-timbre="drop">清晨水滴</button>
+            <button class="seg-btn ripple is-active" data-timbre="bowl">西藏颂钵</button>
+            <button class="seg-btn ripple" data-timbre="wood">禅意木鱼</button>
+            <button class="seg-btn ripple" data-timbre="drop">清晨水滴</button>
           </div>
           <div class="seg-actions">
             <button class="btn btn-tonal btn-sm ripple" id="btn-try-start">试听开始音</button>
@@ -217,7 +217,7 @@
     <div class="modal-card glass modal-wide" role="dialog" aria-modal="true" aria-labelledby="stats-title">
       <div class="modal-head">
         <h2 id="stats-title">专注记录</h2>
-        <button class="icon-btn" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
+        <button class="icon-btn ripple" data-close aria-label="关闭"><i data-lucide="x" aria-hidden="true"></i></button>
       </div>
       <div class="modal-body">
         <div class="stat-cards" id="stat-cards"></div>

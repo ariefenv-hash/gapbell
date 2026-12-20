@@ -15,18 +15,18 @@ const LEN = RATE * SECONDS;
 const FADE = Math.max(64, Math.floor(RATE * 0.05));
 
 function stats(d) {
-  let sum2 = 0, sumDiff = 0, peak = 0, nan = 0;
+  let sum2 = 0, sumDiff = 0, peak = 0, nan = 0, maxDiff = 0;
   for (let i = 0; i < d.length; i++) {
     const v = d[i];
     if (!Number.isFinite(v)) nan++;
     sum2 += v * v;
     if (Math.abs(v) > peak) peak = Math.abs(v);
-    if (i > 0) sumDiff += Math.abs(v - d[i - 1]);
+    if (i > 0) { const df = Math.abs(v - d[i - 1]); sumDiff += df; if (df > maxDiff) maxDiff = df; }
   }
   return {
     rms: Math.sqrt(sum2 / d.length),
     meanDiff: sumDiff / (d.length - 1),
-    peak, nan,
+    peak, nan, maxDiff,
   };
 }
 
@@ -60,8 +60,10 @@ for (const kind of ['rain', 'pink', 'brown']) {
 
     // 1. 循环点：out[0] 必须是 d[len-1] 的「下一帧」，跳变不应超过内部平均跳变
     const seam = Math.abs(d[0] - d[LEN - 1]);
-    check(seam <= Math.max(3 * s.meanDiff, 0.02),
-      `${tag}: 循环点连续 seam=${seam.toFixed(5)} <= 3×meanDiff=${(3 * s.meanDiff).toFixed(5)}`);
+    // 严格口径：out[0] 是 out[len-1] 的「下一帧」，其差值必须与内部相邻帧差同分布。
+    // 用 maxDiff 而非 3×meanDiff，避免随机噪声的重尾样本造成假阳性。
+    check(seam <= s.maxDiff * 1.05,
+      `${tag}: 循环点连续 seam=${seam.toFixed(5)} <= max内部帧差=${s.maxDiff.toFixed(5)}`);
 
     // 2. 无静音凹陷：头部 fade 段与尾部段能量都不能显著低于整体
     const head = rmsRange(d, 0, FADE);

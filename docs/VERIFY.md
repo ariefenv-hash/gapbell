@@ -4,11 +4,12 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，177 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，211 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
 | 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，64 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，64 项 |
+| 频谱 | `node scripts/verify-audio-spectrum.mjs` | FFT/Welch 倍频程斜率：白 0 / 粉 -3 / 棕 -6 dB/oct、雨滴共振带、低频壁炉感，36 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，88 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，88 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
@@ -46,6 +47,20 @@
 「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
 `browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
 Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
+
+## 第 12 轮：全盘审查 + 真源链闭合 + 触控涟漪 + 音频仿真
+
+详见 `docs/AUDIT-R12.md`（当前口径）。要点：版本没抄错（MDC 1.14.0 是最新版），
+错在只看了 `tokens.xml` 就自造几何；本轮把 `styles.xml`/`dimens.xml`/
+`strings.xml`/`drawable`/`BaseSlider.java` 一次拉齐并入库做真源派生断言。
+
+- Switch 可见圆按 pathData：checked 24dp（`scale(.75)`）、unchecked 16dp（`scale(.5)`）、
+  pressed 28dp，不再让 32dp 圆顶满轨道
+- Slider 重建：6dp 双侧断口 / 2dp 内圆角 / 16dp 侧边距 / step 推导 tick /
+  末端单 stop indicator / 4×44dp 手柄；原生 range 只作透明交互层
+- 触控涟漪覆盖全控件，开关轨道内裁剪、滑块补 ink + halo（官方 halo 透明，如实标注）
+- 白噪音声学仿真 + 频谱验证；提示音加拍频、上扬 chirp、程序化混响 IR
+- 断言从「验证我写下的值」改为「从真源副本解析期望值」，浏览器改量真实 DOM
 
 ## 第 11 轮：勾图标断笔（用户要求「甩截图前先自己看」）
 

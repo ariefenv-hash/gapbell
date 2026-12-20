@@ -210,4 +210,3 @@ export class Vfx {
   }
 }
 
-export const ORB_CIRCUMFERENCE = CIRC;

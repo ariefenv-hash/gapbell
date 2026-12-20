@@ -35,6 +35,9 @@ jobs:
       - name: Loop-noise seamlessness checks
         run: node scripts/verify-audio-loop.mjs
 
+      - name: Noise spectrum accuracy checks
+        run: node scripts/verify-audio-spectrum.mjs
+
       - name: ES module syntax check
         run: |
           for f in js/*.js; do node --check "$f"; done
