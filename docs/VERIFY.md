@@ -24,6 +24,22 @@
 
 两处都是真 Chrome 交互跑出来的，不是静态推断。
 
+## CI 真机编译暴露的 4 个问题（均已修复）
+
+1. `@capacitor/local-notifications` 当前版 Android 侧为 Kotlin 实现，需要宿主根
+   `build.gradle` 挂 Kotlin Gradle 插件 → 从 APK CI 摘掉该可选件，网页 Notification API
+   与 `LocalNotifications` 分支探测保留。
+2. `@capacitor/android` 8.6.2 编译目标 Java 21 → `setup-java` 由 17 升到 21。
+3. `capacitor-audio-focus` 里 `setAcceptsDelayedFocus` 平台方法名不存在，
+   正确为 `setAcceptsDelayedFocusGain` → 回插件仓修复并加防回归断言。
+4. Capacitor 8 的 `Plugin.getActivity()` 返回 `AppCompatActivity`，但该依赖非传递；
+   三个使用它的插件（foreground-wake / predictive-back / system-insets）各补
+   `androidx.appcompat:appcompat:1.7.0` 编译依赖，`verify.mjs` 加了逐插件断言。
+
+前两个属工程接线，后两个是**只有真机 Gradle 编译才能暴露**的 Java 层错误，
+静态自检与 tsc 都抓不到；插件仓的 `scripts/verify.mjs` 已升到 373 项。
+APK Debug CI #9 全绿，artifact `gapbell-debug-apk` 已产出。
+
 ## 纪律回源
 
 严格遵循 `md3e-try/形状库与加载器滥用禁令.md`：无 35 形状库、无背景拼贴、

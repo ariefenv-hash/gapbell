@@ -77,11 +77,14 @@ M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurfac
 
 ## Pages 与 CI
 
+- **在线页**：https://ariefenv-hash.github.io/gapbell/ （Pages 已发布）
 - `.github/workflows/deploy-pages.yml`：把 `index.html + css/ + js/` 收进 `_site`，
   用 `actions/deploy-pages` 部署；站点内容是最小静态集，不含工程文件。
 - `.github/workflows/build-apk.yml`：CI 内生成 `www/`、`cap add android`、
   接通用混合插件、`cap sync`、Gradle `assembleDebug`，上传 **APK Debug** artifact。
   壳由 CI 动态生成，仓库不含 `android/` 与 `www/`（已 gitignore）。
+  CI 使用 JDK 21；构建失败时会把 Gradle 日志回写到 `docs/ci-logs/gradle-debug.log`
+  方便定位（成功时不产生该文件）。
 
 ### APK 的如实留口
 
