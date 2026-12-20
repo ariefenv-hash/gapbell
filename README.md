@@ -72,7 +72,7 @@ M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurfac
 
 移动端尝试 Wake Lock API（仅专注时）+ 可选 Notification API。
 在 Capacitor 壳里通过 `window.Capacitor.Plugins` 探测
-`ForegroundWake` / `AudioFocus` / `LocalNotifications` / `PredictiveBack`，
+`ForegroundWake` / `AudioFocus` / `SystemInsets` / `BackPassthrough` / `PredictiveBack`，
 浏览器里自动降级，业务代码无平台分支。
 
 ## Pages 与 CI
@@ -90,3 +90,9 @@ M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurfac
 应把 5 个源本地化进 `www/vendor/` 并改 `index.html` 引用 —— 那会偏离「引入稳定外联资源」
 的原始口径，故本轮不做。前台常驻通知与业务通知的渠道分工见
 `hybrid-app-plugin/docs/NOTIFICATIONS.md`。
+
+**APK Debug 的如实取舍**：CI 不预装 `@capacitor/local-notifications`。
+它当前版本 Android 侧是 Kotlin 实现，`android/build.gradle` 用 `kotlin(...)` 简写，
+需要宿主根 `build.gradle` 额外挂 Kotlin Gradle 插件；为一个可选能力给零构建模板加
+原生构建配置不划算。网页 `Notification API` 与 `notify()` 的能力探测已完整实现，
+`LocalNotifications` 分支会在插件存在时自动启用，无需改业务代码。

@@ -80,7 +80,7 @@ for (const k of ['_site', 'upload-pages-artifact', 'deploy-pages', 'timer-worker
   check(dp.includes(k), `pages ${k}`);
 const ba = read('.github/workflows/build-apk.yml');
 for (const k of ['cap add android', 'cap sync android', 'assembleDebug',
-  'upload-artifact', 'hybrid-app-plugin', 'local-notifications', 'timer-worker.js'])
+  'upload-artifact', 'hybrid-app-plugin', 'timer-worker.js'])
   check(ba.includes(k), `apk ${k}`);
 for (const f of ['package.json', 'capacitor.config.json', 'README.md', '.gitignore'])
   check(has(f), `工程 ${f}`);

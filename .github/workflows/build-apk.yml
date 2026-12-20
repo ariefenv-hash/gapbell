@@ -40,8 +40,7 @@ jobs:
             /tmp/hybrid/capacitor-audio-focus \
             /tmp/hybrid/capacitor-system-insets \
             /tmp/hybrid/capacitor-back-passthrough \
-            /tmp/hybrid/capacitor-predictive-back \
-            @capacitor/local-notifications
+            /tmp/hybrid/capacitor-predictive-back
 
       # webDir = www：由源码根目录精确复制，不改动交付物结构
       - name: Assemble www
