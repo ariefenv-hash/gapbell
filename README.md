@@ -37,7 +37,8 @@ M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurfac
 **组件回源 MDC-Android 1.14.0**：
 Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_size=32dp`
 与 `mtrl_switch_thumb_icon_size=16dp`，手柄只做等比 `scale` 不拉伸，
-未选中 × / 选中 ✓ 两态图标齐全；Slider 用 `slider/tokens.xml` 的
+未选中 × / 选中 ✓ 两态图标齐全，勾用内联 SVG 的**单条连续 path**（两段共享拐点），
+不是两个各自 `rotate` 的伪元素矩形 —— 后者端点接不上会出现断笔；Slider 用 `slider/tokens.xml` 的
 `inactive_track_height=16dp`、`active_handle 4×44dp`、`stop_indicator_size=4dp`，
 是粗轨细竖条而非原生换皮。stop 点阵与 6dp leading space 属**Web 近似**，未冒充逐值精确。
 整体扁平化：光球无径向渐变高光、无发光 `box-shadow`，暗场完全不透明。

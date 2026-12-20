@@ -328,28 +328,21 @@ body.no-lucide i[data-lucide] { display: none; }
   background: var(--md-sys-color-on-primary);
 }
 /* 16dp thumb icon：未选中 ×、选中 ✓。
-   深色主题下未选中图标取 on-surface-variant 以保证可读，
+   内联 SVG 而非两个各自 rotate 的伪元素矩形 —— 后者各绕自身中心旋转，
+   端点永远接不上，勾会出现断笔。勾用单条连续 path，天然共享拐点。
+   深色主题下未选中图标取 on-surface-variant 保证可读，
    语义同 m3_comp_switch_unselected_icon_color，不冒充逐值精确。 */
 .switch-icon {
   position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; z-index: 1;
   transition: transform var(--dur-med) var(--ease-spring);
 }
-.switch-icon::before, .switch-icon::after {
-  content: ""; position: absolute; border-radius: 1px;
-  background: var(--md-sys-color-on-surface-variant);
-  transition: background var(--dur-short);
-}
-.switch-icon::before { left: 7px; top: 3px; width: 2px; height: 10px; transform: rotate(45deg); }
-.switch-icon::after  { left: 7px; top: 3px; width: 2px; height: 10px; transform: rotate(-45deg); }
+.switch-icon svg { display: block; width: 16px; height: 16px; }
+.ico-check, .ico-close { transition: opacity var(--dur-short); }
+.ico-check { stroke: var(--md-sys-color-primary); opacity: 0; }
+.ico-close { stroke: var(--md-sys-color-on-surface-variant); opacity: 1; }
 .switch-row input:checked + .switch-track .switch-icon { transform: translateX(20px); }
-.switch-row input:checked + .switch-track .switch-icon::before,
-.switch-row input:checked + .switch-track .switch-icon::after { background: var(--md-sys-color-primary); }
-.switch-row input:checked + .switch-track .switch-icon::before {
-  left: 2px; top: 8px; width: 6px; height: 2px; transform: rotate(45deg);
-}
-.switch-row input:checked + .switch-track .switch-icon::after {
-  left: 6px; top: 9px; width: 9px; height: 2px; transform: rotate(-45deg);
-}
+.switch-row input:checked + .switch-track .ico-check { opacity: 1; }
+.switch-row input:checked + .switch-track .ico-close { opacity: 0; }
 .switch-row input:focus-visible + .switch-track { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
 
 /* ===== 全屏暗场微休息遮罩 ===== */

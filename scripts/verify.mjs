@@ -26,6 +26,16 @@ for (const k of ['@tailwindcss/browser@4', 'gsap@3.13.0/dist/gsap.min.js', 'unpk
 check((html.match(/class="switch-icon"/g) || []).length === 3, '三处 Switch 均有勾叉图标');
 check(!html.includes('orbGrad') && !html.includes('radialGradient'), '光球无径向渐变高光');
 check(html.includes('fill="rgba(232,184,119,.16)"'), '光球为扁平纯色圆盘');
+// 勾图标断笔防回归：单条连续 path，不用两个各自 rotate 的伪元素矩形
+const tickD = (html.match(/class="ico-check"\s+d="([^"]+)"/) || [])[1] || '';
+check(tickD === 'M3 8.4 L6.4 11.8 L13 4.6', `勾为单条连续折线 (${tickD})`);
+check((tickD.match(/M/g) || []).length === 1 && (tickD.match(/L/g) || []).length === 2,
+  '勾只有一个起点、两段共享拐点');
+for (const k of ['.ico-check', '.ico-close', 'svg viewBox="0 0 16 16"'])
+  check(html.includes(k) || read('css/custom.css').includes(k), `图标 ${k}`);
+const CSS_TEXT = read('css/custom.css');
+check(!CSS_TEXT.includes('width: 6px; height: 2px'), '不再有各自旋转的断笔线段');
+check(!CSS_TEXT.includes('.switch-icon::before'), '勾叉不靠伪元素矩形拼');
 
 const css = read('css/custom.css');
 for (const k of ['--md-sys-color-', 'backdrop-filter', 'prefers-reduced-motion',

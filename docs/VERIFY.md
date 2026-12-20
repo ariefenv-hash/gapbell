@@ -4,11 +4,11 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，170 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，177 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
 | 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，58 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，58 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，64 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，64 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
@@ -46,6 +46,30 @@
 「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
 `browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
 Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
+
+## 第 11 轮：勾图标断笔（用户要求「甩截图前先自己看」）
+
+上轮把勾画成两个尺寸不同的伪元素矩形、各自绕自身中心 `rotate(45deg)` / `rotate(-45deg)`：
+`::before` 是 6×2、`::after` 是 9×2，`left/top` 又是拍脑袋给的值 —— 端点根本接不上，
+放大看就是中间断笔。而上一轮交付时只 read 了 52×33 的小图就宣称「勾叉都在」，
+属于没自查就甩图。
+
+改为 `.switch-icon` 内嵌 16×16 SVG：
+- 勾 `d="M3 8.4 L6.4 11.8 L13 4.6"` —— **单条连续折线**，两段共享拐点 (6.4,11.8)，
+  由 `stroke-linejoin="round"` 保证转折处圆润连续；
+- 叉 `d="M4.6 4.6 L11.4 11.4 M11.4 4.6 L4.6 11.4"` —— 语义上本就是两笔；
+- CSS 只切 `.ico-check` / `.ico-close` 的 opacity，不再有一堆魔法数字。
+
+**这轮先自查再交付**：生成 10 倍放大的真浏览器截图并逐张 read，确认勾一笔连续、
+叉交于中心、手柄正圆、轨道 52×32、滑块粗轨细竖条与 stop 点阵均正常。
+
+防回归断言：
+- `verify.mjs` 校验勾 `d` 恰为单条 `M→L→L`（M=1, L=2），且 CSS 中不再出现
+  `width: 6px; height: 2px` 或 `.switch-icon::before`；
+- `browser-verify.mjs` 用 canvas `Path2D` **真实描边**这条 path，对墨迹做 4-连通
+  flood fill，断言 `blobs === 1`；并注入一条「第二笔起点错开 3.2px」的断笔 path
+  作对照，断言 `blobs >= 2`，证明该检查确实能抓到断笔，不是摆设；
+- 顺手把开关态改成 `ensureDebug(want)` 显式控制，消除用例间隐式 checked 状态依赖。
 
 ## 已验证为真 bug 并修复的两处
 

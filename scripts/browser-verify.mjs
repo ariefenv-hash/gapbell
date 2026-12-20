@@ -130,7 +130,16 @@ check((await D()).state === 'IDLE', '重置回 IDLE');
 // ===== 纪律专项：正圆手柄 / 勾叉 / M3E 滑块 / 扁平无高光 =====
 await page.click('#btn-settings');
 await page.waitForTimeout(400);
+// 显式控制开关态：前面的用例会留下 checked 状态，后续断言不能依赖隐式状态
+const ensureDebug = async (want) => {
+  const cur = await page.locator('#set-debug').evaluate(el => el.checked);
+  if (cur !== want) {
+    await page.locator('label.switch-row:has(#set-debug)').click();
+    await page.waitForTimeout(380);
+  }
+};
 {
+  await ensureDebug(false);
   const sw = await page.evaluate(() => {
     const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
     const cs = getComputedStyle(track, '::after');
@@ -147,7 +156,7 @@ await page.waitForTimeout(400);
   check(sw.icon === true, 'Switch 带勾叉图标容器');
 
   // checked 态：手柄仍正圆、图标位移与手柄同步
-  await page.locator('label.switch-row:has(#set-debug)').click();
+  await ensureDebug(true);
   const on = await page.evaluate(() => {
     const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
     const cs = getComputedStyle(track, '::after');
@@ -156,7 +165,6 @@ await page.waitForTimeout(400);
   });
   check(on.w === on.h && on.w === '32px', 'checked 手柄仍为正圆（无拉伸）');
   check(on.iconT !== 'none', 'checked 勾图标随手柄位移');
-  await page.locator('label.switch-row:has(#set-debug)').click();
 
   // Chrome 不暴露 ::-webkit-slider-* 伪元素的 computed style，按同源 CSS 规则核验
   const sl = await page.evaluate(() => {
@@ -174,6 +182,64 @@ await page.waitForTimeout(400);
   check(sl.trackH === '16px', `M3E 滑块轨道 16px (${sl.trackH})`);
   check(sl.thumbW === '4px' && sl.thumbH === '44px', `M3E 细竖条手柄 4×44 (${sl.thumbW}×${sl.thumbH})`);
   check(sl.thumbRadius === '2px', '手柄非原生圆点');
+
+  // ===== 勾图标断笔专项：几何 + 真渲染像素连通性 =====
+  await ensureDebug(true);
+  const tick = await page.evaluate(() => {
+    const svg = document.querySelector('label.switch-row:has(#set-debug) .switch-icon svg');
+    const d = svg.querySelector('.ico-check').getAttribute('d');
+    const pts = [...d.matchAll(/([ML])\s*([\d.]+)\s+([\d.]+)/g)]
+      .map(m => ({ cmd: m[1], x: +m[2], y: +m[3] }));
+
+    // 用 canvas 的 Path2D 真实描边这条 path，再对墨迹做 4-连通 flood fill
+    const countBlobs = (pathData) => {
+      const N = 160, S = N / 16;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = N;
+      const cx = cv.getContext('2d');
+      cx.scale(S, S);
+      cx.lineWidth = 1.8; cx.lineCap = 'round'; cx.lineJoin = 'round';
+      cx.strokeStyle = '#fff';
+      cx.stroke(new Path2D(pathData));
+      const a = cx.getImageData(0, 0, N, N).data;
+      const ink = new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) ink[i] = a[i * 4 + 3] > 100 ? 1 : 0;
+      const seen = new Uint8Array(N * N);
+      let blobs = 0, total = 0;
+      for (let i = 0; i < N * N; i++) {
+        if (!ink[i] || seen[i]) continue;
+        blobs++;
+        const q = [i]; seen[i] = 1;
+        while (q.length) {
+          const k = q.pop(); total++;
+          const x = k % N, y = (k / N) | 0;
+          const nb = [x > 0 ? k - 1 : -1, x < N - 1 ? k + 1 : -1,
+                      y > 0 ? k - N : -1, y < N - 1 ? k + N : -1];
+          for (const j of nb) if (j >= 0 && ink[j] && !seen[j]) { seen[j] = 1; q.push(j); }
+        }
+      }
+      return { blobs, total };
+    };
+    return {
+      d, pts,
+      mCount: (d.match(/M/g) || []).length,
+      lCount: (d.match(/L/g) || []).length,
+      single: countBlobs(d),
+      // 对照：把第二笔起点从拐点移开 3.2px，模拟旧实现「两笔没接上」
+      broken: countBlobs('M3 8.4 L6.4 11.8 M9.6 10.6 L13 4.6'),
+      checkOpacity: getComputedStyle(svg.querySelector('.ico-check')).opacity,
+    };
+  });
+  check(tick.mCount === 1 && tick.lCount === 2, `勾是单条连续折线（M=${tick.mCount} L=${tick.lCount}）`);
+  check(tick.pts.length === 3, '勾由 3 个点组成，拐点被两段共享');
+  check(tick.pts[0].cmd === 'M' && tick.pts[1].cmd === 'L' && tick.pts[2].cmd === 'L',
+    '勾为 M→L→L 连续路径，无第二笔');
+  check(tick.single.blobs === 1,
+    `勾描边像素为单一连通块（blobs=${tick.single.blobs}, ink=${tick.single.total}）`);
+  check(tick.broken.blobs >= 2,
+    `对照确认断笔会被抓到（错开拐点 → blobs=${tick.broken.blobs}）`);
+  check(tick.checkOpacity === '1', '选中态勾图标可见');
+  await ensureDebug(false);
 
   const flat = await page.evaluate(() => ({
     orbGrad: !!document.getElementById('orbGrad'),
@@ -205,7 +271,7 @@ for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { wid
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机 30 项 · 静态自检 170 项 · 循环噪声 110 项`);
+notes.push(`状态机 30 项 · 静态自检 177 项 · 循环噪声 110 项`);
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);
 for (const n of notes) console.log('  · ' + n);
