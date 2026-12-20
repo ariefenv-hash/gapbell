@@ -27,11 +27,11 @@ WARNING: Using flatDir should be avoided because it doesn't support any meta-dat
 > Task :capacitor-android:preDebugBuild UP-TO-DATE
 > Task :capacitor-audio-focus:preBuild UP-TO-DATE
 > Task :capacitor-audio-focus:preDebugBuild UP-TO-DATE
-> Task :app:javaPreCompileDebug
 > Task :capacitor-back-passthrough:preBuild UP-TO-DATE
 > Task :capacitor-back-passthrough:preDebugBuild UP-TO-DATE
 > Task :capacitor-android:writeDebugAarMetadata
 > Task :capacitor-audio-focus:writeDebugAarMetadata
+> Task :app:javaPreCompileDebug
 > Task :capacitor-cordova-android-plugins:preBuild UP-TO-DATE
 > Task :capacitor-cordova-android-plugins:preDebugBuild UP-TO-DATE
 > Task :capacitor-back-passthrough:writeDebugAarMetadata
@@ -39,8 +39,8 @@ WARNING: Using flatDir should be avoided because it doesn't support any meta-dat
 > Task :capacitor-foreground-wake:preDebugBuild UP-TO-DATE
 > Task :capacitor-cordova-android-plugins:writeDebugAarMetadata
 > Task :capacitor-predictive-back:preBuild UP-TO-DATE
-> Task :capacitor-predictive-back:preDebugBuild UP-TO-DATE
 > Task :capacitor-foreground-wake:writeDebugAarMetadata
+> Task :capacitor-predictive-back:preDebugBuild UP-TO-DATE
 > Task :capacitor-system-insets:preBuild UP-TO-DATE
 > Task :capacitor-system-insets:preDebugBuild UP-TO-DATE
 > Task :capacitor-predictive-back:writeDebugAarMetadata
@@ -48,16 +48,16 @@ WARNING: Using flatDir should be avoided because it doesn't support any meta-dat
 > Task :capacitor-android:processDebugNavigationResources
 > Task :capacitor-audio-focus:processDebugNavigationResources
 > Task :capacitor-back-passthrough:processDebugNavigationResources
-> Task :app:checkDebugAarMetadata
 > Task :capacitor-cordova-android-plugins:processDebugNavigationResources
 > Task :capacitor-foreground-wake:processDebugNavigationResources
 > Task :capacitor-predictive-back:processDebugNavigationResources
 > Task :capacitor-system-insets:processDebugNavigationResources
+> Task :app:checkDebugAarMetadata
 > Task :app:processDebugNavigationResources
 > Task :app:generateDebugResValues
 > Task :capacitor-android:generateDebugResValues
-> Task :app:compileDebugNavigationResources
 > Task :capacitor-android:generateDebugResources
+> Task :app:compileDebugNavigationResources
 > Task :capacitor-android:packageDebugResources
 > Task :capacitor-audio-focus:generateDebugResValues
 > Task :capacitor-audio-focus:generateDebugResources
@@ -86,11 +86,11 @@ WARNING: Using flatDir should be avoided because it doesn't support any meta-dat
 > Task :capacitor-android:extractDeepLinksDebug
 > Task :capacitor-audio-focus:extractDeepLinksDebug
 > Task :capacitor-back-passthrough:extractDeepLinksDebug
-> Task :capacitor-audio-focus:processDebugManifest
-> Task :capacitor-back-passthrough:processDebugManifest
-> Task :capacitor-cordova-android-plugins:extractDeepLinksDebug
-> Task :capacitor-android:processDebugManifest
 > Task :app:parseDebugLocalResources
+> Task :capacitor-audio-focus:processDebugManifest
+> Task :capacitor-cordova-android-plugins:extractDeepLinksDebug
+> Task :capacitor-back-passthrough:processDebugManifest
+> Task :capacitor-android:processDebugManifest
 > Task :capacitor-foreground-wake:extractDeepLinksDebug
 > Task :capacitor-cordova-android-plugins:processDebugManifest
 > Task :capacitor-predictive-back:extractDeepLinksDebug
@@ -101,35 +101,35 @@ WARNING: Using flatDir should be avoided because it doesn't support any meta-dat
 > Task :capacitor-android:compileDebugLibraryResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
-> Task :capacitor-audio-focus:compileDebugLibraryResources
 > Task :capacitor-android:parseDebugLocalResources
-> Task :capacitor-audio-focus:parseDebugLocalResources
+> Task :capacitor-audio-focus:compileDebugLibraryResources
+> Task :app:processDebugManifestForPackage
 > Task :capacitor-back-passthrough:compileDebugLibraryResources
+> Task :capacitor-audio-focus:parseDebugLocalResources
+> Task :capacitor-back-passthrough:parseDebugLocalResources
 > Task :capacitor-cordova-android-plugins:compileDebugLibraryResources
 > Task :capacitor-audio-focus:generateDebugRFile
-> Task :capacitor-android:generateDebugRFile
-> Task :capacitor-back-passthrough:parseDebugLocalResources
+> Task :capacitor-back-passthrough:generateDebugRFile
 > Task :capacitor-foreground-wake:compileDebugLibraryResources
+> Task :capacitor-android:generateDebugRFile
 > Task :capacitor-cordova-android-plugins:parseDebugLocalResources
 > Task :capacitor-foreground-wake:parseDebugLocalResources
-> Task :capacitor-back-passthrough:generateDebugRFile
+> Task :capacitor-predictive-back:compileDebugLibraryResources
 > Task :capacitor-cordova-android-plugins:generateDebugRFile
 > Task :capacitor-foreground-wake:generateDebugRFile
-> Task :capacitor-predictive-back:compileDebugLibraryResources
-> Task :capacitor-system-insets:compileDebugLibraryResources
 > Task :capacitor-predictive-back:parseDebugLocalResources
-> Task :capacitor-android:javaPreCompileDebug
-> Task :capacitor-system-insets:parseDebugLocalResources
+> Task :capacitor-system-insets:compileDebugLibraryResources
 > Task :capacitor-predictive-back:generateDebugRFile
+> Task :capacitor-system-insets:parseDebugLocalResources
+> Task :capacitor-android:javaPreCompileDebug
 > Task :capacitor-system-insets:generateDebugRFile
 
 > Task :capacitor-android:compileDebugJavaWithJavac
 Note: Some input files use unchecked or unsafe operations.
 Note: Recompile with -Xlint:unchecked for details.
 
-> Task :capacitor-audio-focus:javaPreCompileDebug
 > Task :capacitor-back-passthrough:javaPreCompileDebug
+> Task :capacitor-audio-focus:javaPreCompileDebug
 > Task :capacitor-cordova-android-plugins:javaPreCompileDebug
 > Task :capacitor-foreground-wake:javaPreCompileDebug
 > Task :capacitor-cordova-android-plugins:compileDebugJavaWithJavac NO-SOURCE
@@ -139,40 +139,53 @@ Note: Recompile with -Xlint:unchecked for details.
 > Task :capacitor-android:bundleLibCompileToJarDebug
 > Task :app:mergeDebugShaders
 
-> Task :capacitor-audio-focus:compileDebugJavaWithJavac FAILED
-/tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java:83: error: cannot find symbol
-            b.setAcceptsDelayedFocus(delayed != null && delayed);
-             ^
-  symbol:   method setAcceptsDelayedFocus(boolean)
-  location: variable b of type Builder
+> Task :capacitor-audio-focus:compileDebugJavaWithJavac
 Note: /tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java uses or overrides a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-1 error
 
+> Task :capacitor-audio-focus:bundleLibCompileToJarDebug
 > Task :app:processDebugResources
+> Task :capacitor-back-passthrough:compileDebugJavaWithJavac
+> Task :capacitor-back-passthrough:bundleLibCompileToJarDebug
+
+> Task :capacitor-foreground-wake:compileDebugJavaWithJavac FAILED
+/tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:63: error: hasPermission(String) in ForegroundWakePlugin cannot override hasPermission(String) in Plugin
+    private boolean hasPermission(String name) {
+                    ^
+  attempting to assign weaker access privileges; was public
+/tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:122: error: cannot access AppCompatActivity
+        if (getActivity() == null) return;
+                       ^
+  class file for androidx.appcompat.app.AppCompatActivity not found
+Note: /tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakeService.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+2 errors
 
 [Incubating] Problems report is available at: file:///home/runner/work/gapbell/gapbell/android/build/reports/problems/problems-report.html
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':capacitor-audio-focus:compileDebugJavaWithJavac'.
+Execution failed for task ':capacitor-foreground-wake:compileDebugJavaWithJavac'.
 > Compilation failed; see the compiler output below.
-  Note: /tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java uses or overrides a deprecated API.
+  Note: /tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakeService.java uses or overrides a deprecated API.
   Note: Recompile with -Xlint:deprecation for details.
-  /tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java:83: error: cannot find symbol
-              b.setAcceptsDelayedFocus(delayed != null && delayed);
-               ^
-    symbol:   method setAcceptsDelayedFocus(boolean)
-    location: variable b of type Builder
-  1 error
+  /tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:122: error: cannot access AppCompatActivity
+          if (getActivity() == null) return;
+                         ^
+    class file for androidx.appcompat.app.AppCompatActivity not found
+  /tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:63: error: hasPermission(String) in ForegroundWakePlugin cannot override hasPermission(String) in Plugin
+      private boolean hasPermission(String name) {
+                      ^
+    attempting to assign weaker access privileges; was public
+  2 errors
 
 * Try:
 > Check your code and dependencies to fix the compilation error(s)
 > Run with --scan to get full insights.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':capacitor-audio-focus:compileDebugJavaWithJavac'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':capacitor-foreground-wake:compileDebugJavaWithJavac'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
@@ -206,14 +219,17 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':capacit
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Compilation failed; see the compiler output below.
-Note: /tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java uses or overrides a deprecated API.
+Note: /tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakeService.java uses or overrides a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
-/tmp/hybrid/capacitor-audio-focus/android/src/main/java/com/getcapacitor/audiofocus/AudioFocusPlugin.java:83: error: cannot find symbol
-            b.setAcceptsDelayedFocus(delayed != null && delayed);
-             ^
-  symbol:   method setAcceptsDelayedFocus(boolean)
-  location: variable b of type Builder
-1 error
+/tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:122: error: cannot access AppCompatActivity
+        if (getActivity() == null) return;
+                       ^
+  class file for androidx.appcompat.app.AppCompatActivity not found
+/tmp/hybrid/capacitor-foreground-wake/android/src/main/java/com/getcapacitor/foregroundwake/ForegroundWakePlugin.java:63: error: hasPermission(String) in ForegroundWakePlugin cannot override hasPermission(String) in Plugin
+    private boolean hasPermission(String name) {
+                    ^
+  attempting to assign weaker access privileges; was public
+2 errors
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:89)
 	at org.gradle.api.internal.tasks.compile.JdkJavaCompiler.execute(JdkJavaCompiler.java:50)
 	at org.gradle.api.internal.tasks.compile.NormalizingJavaCompiler.delegateAndHandleErrors(NormalizingJavaCompiler.java:98)
@@ -372,5 +388,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 1m 1s
-98 actionable tasks: 98 executed
+BUILD FAILED in 42s
+102 actionable tasks: 102 executed
