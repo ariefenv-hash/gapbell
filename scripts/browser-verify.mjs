@@ -201,13 +201,9 @@ const ensureDebug = async (want) => {
     '断口内侧圆角 2dp、外侧全圆角');
   check(geo.thumb.w === 4 && geo.thumb.h === 44, `手柄 4×44dp（${geo.thumb.w}×${geo.thumb.h}）`);
   check(Math.abs(geo.thumb.l - (16 + geo.fill - 2)) < 1.5, '手柄中心与 value 对齐');
-  const expectedTicks = Math.floor((geo.max - geo.min) / geo.step) + 1;
-  const skipped = geo.circles.length;
-  check(skipped > 0 && skipped < expectedTicks, `tick 由 step 推导共 ${expectedTicks} 个，跳过 thumb 附近剩 ${skipped}`);
-  check(geo.circles.every(c => Math.abs(c.x - geo.fill) > 8), '无 tick 落在 ±8dp 的 thumb 重叠区');
-  check(geo.circles.every(c => c.r === 2), 'tick 半径 2dp（= stopIndicatorSize/2）');
-  check(!geo.stop.hidden && geo.stop.w === 4 && geo.stop.h === 4,
-    '末端 4dp stop indicator（value<max 且不与 thumb 重叠）');
+  // 真源：Widget.Material3.Slider 的 tickRadiusActive/Inactive = @null，
+  // 官方 M3 滑块没有整排离散点，只有末端一个 stop indicator。
+  check(geo.circles.length === 0, `活动轨无离散点（实得 ${geo.circles.length} 个）`);
   check(Math.abs(geo.stop.l - (geo.shellW - 16 - 2)) < 1.5, 'stop indicator 在轨道末端');
 
   // 真源 Switch：可见圆 = 32dp 盒子 × scale；checked 24dp / unchecked 16dp / pressed 28dp
@@ -236,28 +232,74 @@ const ensureDebug = async (want) => {
   check(20 + 16 + 12 === 48 && 52 - 48 === 4, '几何自洽：可见圆右缘距轨道右缘 4dp');
   await ensureDebug(false);
 
-  // ===== 触控涟漪专项 =====
-  await page.waitForTimeout(620); // 等前面 ensureDebug 点击产生的墨迹自然移除
-  const rip = await page.evaluate(() => {
+  // ===== 第 14 轮：新版状态层涟漪专项（官方 material-web ripple.css 口径）=====
+  await page.waitForTimeout(620);
+  const rip = await page.evaluate(() => new Promise((res) => {
     const fire = (el, x, y) => el.dispatchEvent(new PointerEvent('pointerdown',
       { bubbles: true, clientX: x, clientY: y, pointerType: 'touch', button: 0 }));
-    const out = {};
     const btn = document.getElementById('btn-start');
-    const bb = btn.getBoundingClientRect(); fire(btn, bb.left + 10, bb.top + 10);
-    out.btn = btn.querySelectorAll('.ripple-ink').length;
+    const bb = btn.getBoundingClientRect(); fire(btn, bb.left + 12, bb.top + 12);
     const row = document.querySelector('label.switch-row:has(#set-debug)');
     const rb = row.getBoundingClientRect(); fire(row, rb.left + 20, rb.top + 20);
-    out.switch = row.querySelector('.switch-track').querySelectorAll('.ripple-ink').length;
-    const sl = document.querySelector('label.switch-row:has(#set-debug)') ? document.getElementById('set-focus') : null;
-    const sb = sl.getBoundingClientRect(); fire(sl, sb.left + 50, sb.top + 24);
-    const shell = sl.closest('.slider-shell');
-    out.sliderInk = shell.querySelectorAll('.sl-ink').length;
-    out.sliderPressed = shell.classList.contains('is-pressed');
-    return out;
-  });
-  check(rip.btn >= 1, '按钮有触控涟漪墨迹');
-  check(rip.switch >= 1, '开关轨道内裁剪涟漪（不铺满整行）');
-  check(rip.sliderInk === 1 && rip.sliderPressed, '滑块有触点墨迹 + 按压 halo');
+    const track = row.querySelector('.switch-track');
+    setTimeout(() => {
+      const cs = getComputedStyle(btn), ts = getComputedStyle(track);
+      res({
+        btnCls: btn.className,
+        anim: cs.animationName,
+        hover: cs.getPropertyValue('--ripple-hover-opacity').trim(),
+        x: cs.getPropertyValue('--ripple-x').trim(),
+        y: cs.getPropertyValue('--ripple-y').trim(),
+        bg: cs.backgroundImage,
+        press: cs.getPropertyValue('--ripple-press-opacity').trim(),
+        trackHasRipple: track.classList.contains('ripple'),
+        trackBg: ts.backgroundImage,
+        trackInk: track.querySelectorAll('.ripple-ink').length,
+        oldSpans: document.querySelectorAll('.ripple-ink, .sl-ink, .sl-halo').length,
+      });
+    }, 40);
+  }));
+  check(rip.btnCls.includes('is-press'), '按钮按压切 .is-press（新版状态层）');
+  check(rip.anim === 'ripple-press', `动画为 ripple-press 450ms（实得 ${rip.anim}）`);
+  // press-opacity 是 100ms linear 过渡，采样时刻会落在 0~10% 之间；
+  // 精确 10% 与 100ms 由静态自检从官方 ripple.css 真值派生，不在此做时序敏感断言。
+  check(parseFloat(rip.press) >= 0 && parseFloat(rip.press) <= 10,
+    `press 状态层 opacity 落在 0~10%（实得 ${rip.press}）`);
+  check(rip.hover === '0%' || rip.hover === '8%', `hover 状态层口径（${rip.hover}）`);
+  check(rip.x !== '50%' && rip.y !== '50%', `触点写入 --ripple-x/y（${rip.x}/${rip.y}）`);
+  check(rip.bg.includes('radial-gradient'), '双层 radial-gradient 状态层，非 span 扩散');
+  check(rip.trackHasRipple && rip.trackBg.includes('radial-gradient'),
+    '开关轨道挂同款状态层（52×32 圆角裁剪）');
+  check(rip.trackInk === 0 && rip.oldSpans === 0,
+    '老版 .ripple-ink / .sl-ink / .sl-halo 零 DOM 残留');
+  await page.waitForTimeout(260);
+  check(!(await page.evaluate(() => document.getElementById('btn-start').classList.contains('is-press'))),
+    '225ms 短点击保底后移除 .is-press（同 setupRipple MINIMUM_PRESS_MS）');
+
+  // 滑块：按压只竖柄缩小，无周边涟漪、无离散点
+  const slPress = await page.evaluate(() => new Promise((res) => {
+    const sh = document.getElementById('set-focus').closest('.slider-shell');
+    const th = sh.querySelector('.sl-thumb');
+    const el = document.getElementById('set-focus');
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new PointerEvent('pointerdown',
+      { bubbles: true, clientX: r.left + 50, clientY: r.top + 24, pointerType: 'touch', button: 0 }));
+    setTimeout(() => res({
+      pressed: sh.classList.contains('is-pressed'),
+      transform: getComputedStyle(th).transform,
+      ink: sh.querySelectorAll('.sl-ink, .sl-halo, .ripple-ink').length,
+      circles: sh.querySelectorAll('circle').length,
+      stop: sh.querySelectorAll('.sl-stop:not([hidden])').length,
+    }), 260);
+  }));
+  check(slPress.pressed, '滑块按压仅切 .is-pressed');
+  const sy = Number((slPress.transform.match(/matrix\(1, 0, 0, ([\d.]+)/) || [])[1]);
+  check(sy > 0.86 && sy < 0.9, `竖柄只做 scaleY(.88) 缩小（实得 ${sy}）`);
+  check(slPress.ink === 0, '滑块周边无任何涟漪/光晕');
+  check(slPress.circles === 0, '活动轨无整排离散点（tickRadius @null）');
+  check(slPress.stop === 1, '仅末端 1 个 4dp stop indicator');
+  await page.evaluate(() => document.getElementById('set-focus')
+    .dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })));
   await page.waitForTimeout(600);
 
   // ===== 勾图标断笔专项：几何 + 真渲染像素连通性 =====
@@ -385,8 +427,8 @@ if (/^[0-9a-f]{10}$/.test(stamp)) {
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机 30 项 · 静态自检 225 项 · 循环噪声 110 项 · 频谱 36 项 · 站点 24 项`);
-notes.push('真源派生断言 / 真实 DOM 几何 / 触控涟漪 / 双端弹窗 专项');
+notes.push(`状态机 30 项 · 静态自检 249 项 · 循环噪声 110 项 · 频谱 36 项 · 站点 24 项`);
+notes.push('真源派生断言 / 真实 DOM 几何 / 新版状态层涟漪 / 滑块只缩小 / 双端弹窗 专项');
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);
 for (const n of notes) console.log('  · ' + n);

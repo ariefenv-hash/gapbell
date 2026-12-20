@@ -114,9 +114,9 @@ kbd { font-family: var(--font-mono); font-size: 0.85em; }
   font-size: 13px; cursor: pointer; white-space: nowrap;
   transition: background var(--dur-short) var(--ease-standard), color var(--dur-short) var(--ease-standard);
 }
-.preset-tab:hover { background: rgba(232, 184, 119, var(--state-hover)); color: var(--md-sys-color-on-surface); }
+.preset-tab:hover { background-color: rgba(232, 184, 119, var(--state-hover)); color: var(--md-sys-color-on-surface); }
 .preset-tab.is-active {
-  background: var(--md-sys-color-primary-container);
+  background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   font-weight: 600;
 }
@@ -132,7 +132,7 @@ kbd { font-family: var(--font-mono); font-size: 0.85em; }
   cursor: pointer; font-size: 12px;
   transition: background var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-spring);
 }
-.icon-btn:hover { background: rgba(232, 184, 119, var(--state-hover)); color: var(--md-sys-color-on-surface); }
+.icon-btn:hover { background-color: rgba(232, 184, 119, var(--state-hover)); color: var(--md-sys-color-on-surface); }
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn svg { width: 17px; height: 17px; }
 .btn-fallback { display: none; }
@@ -267,11 +267,12 @@ body.no-lucide i[data-lucide] { display: none; }
      + Widget.Material3Expressive.Slider.Xsmall~Xlarge 五种 expressive 变体
    slider/res/values/dimens.xml  mtrl_slider_widget_height=48dp,
      mtrl_slider_track_side_padding=16dp
-   BaseSlider.java  maybeDrawStopIndicator(): 只在**轨道末端**画 1 个 4dp 圆点，
-     drawTicks(): stepSize>0 才按**每个 tick 坐标**画点，且 isOverlappingThumb() 跳过
-     ±(thumbTrackGapSize + thumbWidth/2)=±8dp 内的点；
+   BaseSlider.java  maybeDrawStopIndicator(): 只在**轨道末端**画 1 个 4dp 圆点；
      drawInactiveTracks(): 轨道在 thumb 两侧各留 thumbTrackGapSize=6dp 断开，
      断口内侧圆角 trackInsideCornerSize=2dp，外侧为全圆角。
+   ★ tickRadiusActive / tickRadiusInactive = @null：官方 M3 滑块**没有整排刻度**，
+     drawTicks() 只在应用显式指定 tick 半径时才启用（M2 legacy 才有 1dp 刻度）。
+     第 12 轮误把能力当默认画了 23 个点，第 14 轮按真源撤掉。
 
    版本裁决：之前用的 16dp / 4×44dp / 4dp 都来自 1.14.0 的 Widget.Material3.Slider，
    **没有抄错版本**。真正错的是只读了 tokens.xml 就自行发明「整条轨道铺 10% 等距点阵」，
@@ -301,8 +302,6 @@ body.no-lucide i[data-lucide] { display: none; }
   background: var(--md-sys-color-secondary-container);
   border-radius: 2px 8px 8px 2px;
 }
-.sl-ticks { position: absolute; top: 50%; transform: translateY(-50%);
-  left: var(--track-side); height: 16px; pointer-events: none; z-index: 2; }
 .sl-stop {
   position: absolute; top: 50%; left: calc(100% - var(--track-side));
   width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
@@ -317,22 +316,12 @@ body.no-lucide i[data-lucide] { display: none; }
   pointer-events: none; z-index: 3;
   transition: transform var(--dur-short) var(--ease-spring);
 }
-.slider-shell.is-pressed .sl-thumb { transform: scaleY(1.06); }
-/* 触控涟漪：官方 haloColor 透明，这里按用户明确要求补的 Web 侧反馈层，不冒充 M3E 精确值 */
-.sl-halo {
-  position: absolute; top: 50%; left: calc(var(--track-side) + var(--fill));
-  width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
-  background: var(--md-sys-color-primary); opacity: 0; pointer-events: none; z-index: 2;
-  transition: opacity var(--dur-short), transform var(--dur-med) var(--ease-spring);
-  transform: scale(.4);
-}
-.slider-shell.is-pressed .sl-halo { opacity: var(--state-pressed); transform: scale(1); }
-.sl-ink {
-  position: absolute; border-radius: 50%; pointer-events: none; z-index: 4;
-  background: var(--md-sys-color-primary);
-  animation: sl-ink-out 420ms var(--ease-standard) forwards;
-}
-@keyframes sl-ink-out { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.slider-shell.is-pressed .sl-thumb { transform: scaleY(0.88); }
+/* 第 14 轮：滑块按压反馈只保留**竖柄缩小**（scaleY 0.88）。
+ * 官方 Widget.Material3.Slider 的 haloColor=#00FFFFFF（无 halo），
+ * 也没有触点涟漪；第 12 轮补的 `.sl-halo` / `.sl-ink` 是老版扩散涟漪
+ * 且属周边附加反馈，用户明确要求去掉，本轮整体删除。
+ */
 
 /* 原生 range 只作透明交互层：保留键盘、a11y、拖拽与触摸命中，视觉全部交给 DOM 视图 */
 .slider {
@@ -355,10 +344,7 @@ body.no-lucide i[data-lucide] { display: none; }
   width: 4px; height: 44px; border-radius: 2px; border: 0; background: transparent;
 }
 .slider:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; border-radius: 8px; }
-.slider-shell:has(.slider:active) .ripple-ink { animation-duration: 420ms; }
-
 @media (prefers-reduced-motion: reduce) {
-  .sl-halo, .sl-ink { display: none; }
   .sl-thumb { transition: none; }
 }
 
@@ -376,7 +362,7 @@ body.no-lucide i[data-lucide] { display: none; }
 .switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .switch-track {
   width: 52px; height: 32px; border-radius: var(--radius-full); flex: none;
-  background: var(--md-sys-color-surface-container-high);
+  background-color: var(--md-sys-color-surface-container-high);
   box-shadow: inset 0 0 0 2px var(--md-sys-color-outline);
   position: relative; overflow: hidden;
   transition: background var(--dur-short), box-shadow var(--dur-short);
@@ -390,7 +376,7 @@ body.no-lucide i[data-lucide] { display: none; }
   transform: translateX(0) scale(.5);
   transition: transform var(--dur-med) var(--ease-spring), background var(--dur-short);
 }
-.switch-row input:checked + .switch-track { background: var(--md-sys-color-primary); box-shadow: none; }
+.switch-row input:checked + .switch-track { background-color: var(--md-sys-color-primary); box-shadow: none; }
 .switch-row input:checked + .switch-track::after {
   transform: translateX(20px) scale(.75);
   background: var(--md-sys-color-on-primary);
@@ -544,15 +530,244 @@ body.no-lucide i[data-lucide] { display: none; }
 }
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
-/* 涟漪（AospRippleSurface 的 CSS 版，状态层而非形状库） */
-.ripple { position: relative; overflow: hidden; }
-.ripple-ink {
-  position: absolute; border-radius: var(--radius-full); pointer-events: none;
-  background: rgba(232, 184, 119, 0.24);
-  transform: translate(-50%, -50%) scale(0);
-  animation: ripple-out 520ms var(--ease-standard) forwards;
+/* ===== 触控涟漪：官方 material-web ripple.css 状态层（第 14 轮换新版）=====
+ * 回源：md3e-try/archives/aosp-ripple-port-web-src.zip 内
+ *   public/official-md-ripple/pkg/ripple/internal/ripple.css 与 ripple.js
+ *   （Copyright 2026 Google LLC, Apache-2.0）—— 实验田同款官方新版。
+ * 精确值：@property 注册 5 个百分比属性；hover 8% / press 10%；
+ *   press 过渡 --ripple-press-opacity 100ms linear；
+ *   ripple-press 450ms cubic-bezier(0.2,0,0,1)（scale 20%→100%）；
+ *   ripple-release 375ms linear；MINIMUM_PRESS_MS=225（短点击保底）。
+ * 形态是**双层 radial-gradient 状态层**（触点 --ripple-x/y + --ripple-scale），
+ * 由元素自身 border-radius 裁剪，不是无界扩散的 span。
+ *
+ * 第 12 轮误用了老式 `.ripple-ink` 圆形 span 扩散（transform scale + 520ms
+ * animation），那是旧版 Web ripple 的简化复刻，与实验田现行口径不符。
+ * 实验田 AospRippleSurface 的 WebGL2 framework/systemui 着色器引擎属于
+ * 另一条能力线；本工具零构建、无引擎依赖，按范围裁剪取同源官方 CSS 状态层，
+ * 不冒充逐帧着色器精确值。
+ */
+@property --ripple-scale { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ripple-hover-opacity { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ripple-press-opacity { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@property --ripple-x { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+@property --ripple-y { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+
+.ripple {
+  --ripple-color: currentColor;  /* 官方 ripple.css 口径：随各控件 on-* 色自适应 */
+  --ripple-press-transition: --ripple-press-opacity 375ms linear;
+  --ripple-transition: --ripple-hover-opacity 15ms linear, var(--ripple-press-transition);
+  --ripple-animation: ripple-release 375ms linear;
+  --ripple:
+    radial-gradient(hsl(from var(--ripple-color) h s l / var(--ripple-hover-opacity))),
+    radial-gradient(circle at var(--ripple-x) var(--ripple-y),
+      hsl(from var(--ripple-color) h s l / var(--ripple-press-opacity)) var(--ripple-scale),
+      transparent calc(var(--ripple-scale) * 1.35));
+  background-image: var(--ripple);
+  transition: var(--ripple-transition);
+  animation: var(--ripple-animation);
 }
-@keyframes ripple-out { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.ripple:hover { --ripple-hover-opacity: 8%; }
+.ripple.is-press {
+  --ripple-press-opacity: 10%;
+  --ripple-press-transition: --ripple-press-opacity 100ms linear;
+  --ripple-animation: ripple-press forwards 450ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes ripple-press {
+  from { --ripple-scale: 20%; }
+  to { --ripple-scale: 100%; --ripple-x: 50%; --ripple-y: 50%; }
+}
+@keyframes ripple-release { from, to { --ripple-scale: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .ripple { animation: none; transition: none; }
+}
+
+:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .sl-thumb { transition: none; }
+}
+
+/* M3E Switch —— 回源 MDC-Android 1.14.0：
+   materialswitch/res/values/tokens.xml  → track 52×32dp / Corner.Full
+   materialswitch/res/values/dimens.xml  → mtrl_switch_thumb_size=32dp（**drawable 盒子**）,
+                                          mtrl_switch_thumb_icon_size=16dp
+   materialswitch/res/values/strings.xml → mtrl_switch_thumb_path_checked「A12,12」→ 半径 12dp
+                                          = 可见圆 24dp；_unchecked「A8,8」→ 可见圆 16dp；
+                                          _pressed「A14,14」→ 28dp。
+   即 32dp 是带 padding 的 drawable，不是可见圆直径；之前直接拿它当可见圆，
+   于是 checked 态把 32dp 圆塞进 32dp 高的轨道，正好「顶满边缘」。
+   Web 实现：32px 盒子 + 等比 scale(.5)/scale(.75)/scale(.875)，绝不改 width。 */
+.switch-row { display: flex; align-items: center; gap: 12px; font-size: 12.5px; cursor: pointer; min-height: 44px; }
+.switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track {
+  width: 52px; height: 32px; border-radius: var(--radius-full); flex: none;
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-outline);
+  position: relative; overflow: hidden;
+  transition: background var(--dur-short), box-shadow var(--dur-short);
+}
+/* 轨道自身裁剪涟漪；hover 状态层用 inset 内覆盖，不发光、不外扩 */
+/* 正圆手柄：32px drawable 盒子；未选中 scale(.5)=16px、选中 scale(.75)=24px、按下 .875=28px */
+.switch-track::after {
+  content: ""; position: absolute; left: 0; top: 0;
+  width: 32px; height: 32px; border-radius: var(--radius-full);
+  background: var(--md-sys-color-outline);
+  transform: translateX(0) scale(.5);
+  transition: transform var(--dur-med) var(--ease-spring), background var(--dur-short);
+}
+.switch-row input:checked + .switch-track { background-color: var(--md-sys-color-primary); box-shadow: none; }
+.switch-row input:checked + .switch-track::after {
+  transform: translateX(20px) scale(.75);
+  background: var(--md-sys-color-on-primary);
+}
+/* 16dp thumb icon：未选中 ×、选中 ✓。
+   内联 SVG 而非两个各自 rotate 的伪元素矩形 —— 后者各绕自身中心旋转，
+   端点永远接不上，勾会出现断笔。勾用单条连续 path，天然共享拐点。
+   深色主题下未选中图标取 on-surface-variant 保证可读，
+   语义同 m3_comp_switch_unselected_icon_color，不冒充逐值精确。 */
+.switch-icon {
+  position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; z-index: 1;
+  transition: transform var(--dur-med) var(--ease-spring);
+}
+.switch-icon svg { display: block; width: 16px; height: 16px; }
+.ico-check, .ico-close { transition: opacity var(--dur-short); }
+.ico-check { stroke: var(--md-sys-color-primary); opacity: 0; }
+.ico-close { stroke: var(--md-sys-color-on-surface-variant); opacity: 1; }
+.switch-row input:checked + .switch-track .switch-icon { transform: translateX(20px); }
+.switch-row input:checked + .switch-track .ico-check { opacity: 1; }
+.switch-row input:checked + .switch-track .ico-close { opacity: 0; }
+.switch-row:active .switch-track::after { transform: scale(.875); }
+.switch-row:active input:checked + .switch-track::after { transform: translateX(20px) scale(.875); }
+.switch-row input:focus-visible + .switch-track { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
+
+/* ===== 全屏暗场微休息遮罩 ===== */
+.micro-veil {
+  position: fixed; inset: 0; z-index: 40;
+  background: var(--scrim);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 26px; opacity: 0;
+  padding: calc(24px + var(--safe-top)) 20px calc(24px + var(--safe-bottom));
+}
+.micro-orb { width: min(58vw, 220px); height: min(58vw, 220px); }
+.orb-svg { width: 100%; height: 100%; overflow: visible; }
+.orb-progress { stroke-dasharray: 465; stroke-dashoffset: 465; }
+.micro-hint {
+  font-size: clamp(14px, 2.9vw, 17px); letter-spacing: 0.08em;
+  color: rgba(232, 230, 225, 0.72); text-align: center; margin: 0;
+  max-width: min(90vw, 620px);
+}
+.micro-count {
+  font-family: var(--font-mono); font-size: 22px; font-weight: 300;
+  color: rgba(232, 184, 119, 0.8); font-variant-numeric: tabular-nums;
+  min-width: 2ch; text-align: center;
+}
+
+/* ===== 折角 snackbar（R53 同源：圆角 + 右上 12px 直切 + 轨道刻度） ===== */
+.snack {
+  position: fixed; z-index: 45;
+  left: 50%; transform: translateX(-50%) translateY(16px);
+  bottom: calc(22px + var(--safe-bottom));
+  max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 12px 18px 12px 22px;
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  border-radius: 6px;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.4);
+  font-size: 12.5px; opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-med), transform var(--dur-med) var(--ease-spring);
+}
+.snack::before {
+  content: ""; position: absolute; left: 8px; top: 8px; bottom: 8px; width: 3px;
+  background: repeating-linear-gradient(to bottom, rgba(42,30,14,.42) 0 2px, transparent 2px 6px);
+}
+.snack.is-on { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+.snack-text { opacity: 0.72; }
+.snack-key {
+  min-height: 36px; padding: 0 10px; border: 1px solid rgba(42,30,14,.22);
+  border-radius: var(--radius-full); background: transparent;
+  color: var(--md-sys-color-inverse-on-surface); cursor: pointer;
+  font-size: 12px; display: inline-flex; align-items: center; gap: 6px;
+}
+.snack-key:hover { background: rgba(42,30,14,0.08); }
+.snack-key kbd { border: 1px solid rgba(42,30,14,.3); border-radius: 4px; padding: 0 5px; }
+
+/* ===== 弹窗 ===== */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+  background: rgba(8, 10, 15, 0.62);
+  opacity: 0;
+}
+.modal-card {
+  width: min(100%, 460px); max-height: min(92dvh, 860px);
+  border-radius: var(--radius-l);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-wide { width: min(100%, 680px); }
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 22px 12px;
+}
+.modal-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.modal-body { padding: 6px 22px 18px; overflow-y: auto; display: grid; gap: 14px; }
+.modal-foot {
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+  padding: 14px 22px calc(18px + var(--safe-bottom));
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.field { display: grid; gap: 4px; }
+.field-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; }
+.field-val { font-family: var(--font-mono); font-size: 11.5px; color: var(--md-sys-color-primary); }
+.field-warn { margin: 0; font-size: 12px; color: #f2b8b5; }
+.seg { display: flex; gap: 5px; padding: 4px; border-radius: var(--radius-full); background: var(--md-sys-color-surface-container-low); }
+.seg-btn {
+  flex: 1; min-height: 40px; border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--md-sys-color-on-surface-variant);
+  font-size: 12px; cursor: pointer; white-space: nowrap;
+}
+.seg-btn.is-active { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 600; }
+.seg-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.build-stamp {
+  margin-right: auto; align-self: center; font-size: 10.5px; letter-spacing: .06em;
+  color: var(--md-sys-color-on-surface-variant); opacity: .62;
+  font-family: var(--font-mono);
+}
+.quick-facts {
+  font-size: 11.5px; color: var(--md-sys-color-on-surface-variant);
+  border-top: 1px solid var(--md-sys-color-outline-variant); padding-top: 12px;
+  font-family: var(--font-mono); line-height: 1.8;
+}
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat-card {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-s); padding: 12px 14px;
+}
+.stat-card .k { font-size: 11px; color: var(--md-sys-color-on-surface-variant); }
+.stat-card .v { font-family: var(--font-mono); font-size: 22px; font-weight: 400; margin-top: 3px; }
+.chart-box {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-s); padding: 12px 14px;
+}
+.chart-title { font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 8px; }
+.chart-box canvas { width: 100% !important; height: 160px !important; }
+.chart-fallback { font-size: 12px; color: var(--md-sys-color-on-surface-variant); line-height: 1.9; font-family: var(--font-mono); }
+.stat-note { margin: 0; font-size: 11.5px; color: var(--md-sys-color-on-surface-variant); }
+
+.toast {
+  position: fixed; z-index: 35; left: 50%; bottom: calc(90px + var(--safe-bottom));
+  transform: translate(-50%, 10px);
+  padding: 9px 18px; border-radius: var(--radius-full);
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface); font-size: 12.5px;
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-med), transform var(--dur-med) var(--ease-spring);
+}
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
 :focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
 

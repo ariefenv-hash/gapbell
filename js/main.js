@@ -52,27 +52,51 @@ function refreshIcons() {
   document.body.classList.add('no-lucide');
 }
 
-/* ---------- 触控涟漪（状态层，非形状库） ---------- */
-function spawnRipple(host, e, factor = 2.1) {
-  const r = host.getBoundingClientRect();
-  const ink = document.createElement('span');
-  ink.className = 'ripple-ink';
-  const size = Math.max(r.width, r.height) * factor;
-  ink.style.width = ink.style.height = size + 'px';
-  ink.style.left = (e.clientX - r.left) + 'px';
-  ink.style.top = (e.clientY - r.top) + 'px';
-  host.appendChild(ink);
-  setTimeout(() => ink.remove(), 560);
-  return ink;
+/* ---------- 触控涟漪：官方 material-web 新版状态层 ----------
+ * 回源 ripple.js 的 setupRipple()：触点写入 --ripple-x/y（百分比），
+ * 加 .is-press 触发 ripple-press 450ms，MINIMUM_PRESS_MS=225 短点击保底；
+ * 键盘触发（click detail===0）不写触点，沿用中心 50%/50%。
+ * 老版 `.ripple-ink` span 扩散已整体退役。
+ */
+const RIPPLE_PRESS_MS = 225;
+const rippleTimers = new WeakMap();
+function activateRipple(host, e) {
+  if (!host) return;
+  if (e) {
+    const r = host.getBoundingClientRect();
+    if (r.width && r.height) {
+      host.style.setProperty('--ripple-x', ((e.clientX - r.left) / r.width * 100) + '%');
+      host.style.setProperty('--ripple-y', ((e.clientY - r.top) / r.height * 100) + '%');
+    }
+  } else {
+    host.style.removeProperty('--ripple-x');
+    host.style.removeProperty('--ripple-y');
+  }
+  // 已在按压中则重启 press 动画（同 setupRipple 取消并重播）
+  if (host.classList.contains('is-press')) {
+    const a = host.getAnimations().find((x) => x.animationName === 'ripple-press');
+    if (a) { a.cancel(); a.play(); }
+  }
+  host.classList.add('is-press');
+  clearTimeout(rippleTimers.get(host));
+  rippleTimers.set(host, setTimeout(() => host.classList.remove('is-press'), RIPPLE_PRESS_MS));
 }
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (!e.target.closest) return;
-  // 开关：墨迹落在 52×32 轨道内裁剪，不铺满整行、不遮挡文字
+  // 开关：状态层落在 52×32 轨道内，由轨道圆角裁剪，不铺满整行
   const row = e.target.closest('.switch-row');
-  if (row) { spawnRipple(row.querySelector('.switch-track'), e, 1.6); return; }
+  if (row) { activateRipple(row.querySelector('.switch-track'), e); return; }
   const b = e.target.closest('.ripple');
-  if (b) spawnRipple(b, e);
+  if (b) activateRipple(b, e);
+});
+// 键盘/无障碍点击：detail===0 表示非指针触发，涟漪从中心起
+document.addEventListener('click', (e) => {
+  if (e.detail !== 0 || !e.target.closest) return;
+  const row = e.target.closest('.switch-row');
+  if (row) { activateRipple(row.querySelector('.switch-track'), null); return; }
+  const b = e.target.closest('.ripple');
+  if (b) activateRipple(b, null);
 });
 
 /* ---------- 原生能力（Wake Lock / Notification / Capacitor 插件） ---------- */
@@ -278,12 +302,17 @@ dom.btnPreview.addEventListener('click', runPreview);
 
 /* ---------- M3E Slider 视图 ----------
  * 原生 <input type=range> 保留键盘/a11y/触摸命中，只作为透明交互层；
- * 轨道、断口、tick、stop、thumb、涟漪由 DOM 视图按 MDC 1.14.0 真源几何绘制。
+ * 轨道、断口、stop、thumb、涟漪由 DOM 视图按 MDC 1.14.0 真源几何绘制。
  * 真源：slider/styles.xml（Widget.Material3.Slider）、slider/dimens.xml、BaseSlider.java。
  *   trackSidePadding=16dp / trackHeight=16dp / thumb 4×44dp /
  *   thumbTrackGapSize=6dp / trackInsideCornerSize=2dp / trackStopIndicatorSize=4dp
- *   drawTicks: 按 step 推导坐标，跳过 thumb 附近 ±(gap + thumbWidth/2)=±8dp
- *   maybeDrawStopIndicator: 仅当 value < max 时在轨道末端画 1 个 4dp 点
+ *
+ * 第 14 轮更正：Widget.Material3.Slider 把 tickRadiusActive / tickRadiusInactive
+ * 都设为 **@null** —— BaseSlider.drawTicks() 是「应用显式指定 tick 半径才启用」的
+ * 能力，不是默认行为；M3 默认只有 maybeDrawStopIndicator() 在轨道末端画 1 个
+ * 4dp 点（M2 legacy 才有 @dimen/mtrl_slider_tick_radius=1dp 的整排刻度，
+ * 且它的 trackStopIndicatorSize=0dp）。第 12 轮把能力当默认，按 step 自造了
+ * 23 个离散点，被用户指出「首当其冲就是滑块上的离散点」，本轮按真源撤掉。
  */
 const sliderViews = new Map();
 const SL = { side: 16, gap: 6, thumb: 4, track: 16 };
@@ -291,30 +320,17 @@ const SL = { side: 16, gap: 6, thumb: 4, track: 16 };
 function paintSlider(el) {
   const v = sliderViews.get(el);
   if (!v) return;
-  const { shell, ticksHolder, stop } = v;
+  const { shell, stop } = v;
   const trackW = Math.max(1, shell.clientWidth - SL.side * 2);
   const min = Number(el.min), max = Number(el.max), val = Number(el.value);
   const ratio = max > min ? (val - min) / (max - min) : 0;
   const fill = ratio * trackW;
   shell.style.setProperty('--fill', fill + 'px');
 
-  const cs = getComputedStyle(shell);
-  const onPrimary = cs.getPropertyValue('--md-sys-color-on-primary').trim() || '#2a1e0e';
-  const onSecondary = cs.getPropertyValue('--md-sys-color-on-secondary-container').trim() || '#d6dbea';
-  const step = Math.max(1, Number(el.step) || 1);
-  const count = Math.floor((max - min) / step) + 1;
-  const overlap = SL.gap + SL.thumb / 2; // BaseSlider.isOverlappingThumb 的 threshold
-  let marks = '';
-  for (let i = 0; i < count; i++) {
-    const x = count > 1 ? (i / (count - 1)) * trackW : 0;
-    if (Math.abs(x - fill) <= overlap) continue; // 跳过 thumb 附近的 tick
-    const c = x < fill ? onPrimary : onSecondary;
-    marks += `<circle cx="${x.toFixed(2)}" cy="8" r="2" fill="${c}"/>`;
-  }
-  ticksHolder.style.width = trackW + 'px';
-  ticksHolder.innerHTML = `<svg width="${trackW}" height="16" viewBox="0 0 ${trackW} 16" aria-hidden="true">${marks}</svg>`;
-
-  // stop indicator：只在末端、且当前值未达 max、且不与 thumb 重叠时出现
+  // 唯一保留的刻度语义：末端 4dp stop indicator。
+  // 条件同 BaseSlider.maybeDrawStopIndicator() —— 仅当 value < max 时绘制；
+  // drawStopIndicator() 再按 ±(gap + thumbWidth/2)=±8dp 跳过与 thumb 重叠的情形。
+  const overlap = SL.gap + SL.thumb / 2;
   stop.hidden = !(val < max && Math.abs(trackW - fill) > overlap);
 }
 
@@ -330,28 +346,15 @@ function mountSliders() {
     };
     make('sl-track sl-track-active');
     make('sl-track sl-track-inactive');
-    const ticksHolder = make('sl-ticks');
     const stop = make('sl-stop');
-    make('sl-halo');
     make('sl-thumb');
-    const view = { el, shell, ticksHolder, stop };
+    const view = { el, shell, stop };
     sliderViews.set(el, view);
 
-    // 触控涟漪：以 thumb 为中心的按压光晕 + 触点扩散墨迹（Web 侧反馈补强）
+    // 按压反馈：只让竖柄等比缩小（CSS scaleY(.88)），不叠加周边涟漪
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       shell.classList.add('is-pressed');
-      const r = shell.getBoundingClientRect();
-      const ink = document.createElement('span');
-      ink.className = 'sl-ink';
-      const size = 96;
-      ink.style.width = ink.style.height = size + 'px';
-      ink.style.left = (e.clientX - r.left) + 'px';
-      ink.style.top = (e.clientY - r.top) + 'px';
-      ink.style.transform = 'translate(-50%, -50%) scale(.2)';
-      ink.style.opacity = '0.18';
-      shell.appendChild(ink);
-      setTimeout(() => ink.remove(), 460);
     });
     el.addEventListener('pointerup', () => shell.classList.remove('is-pressed'));
     el.addEventListener('pointercancel', () => shell.classList.remove('is-pressed'));
@@ -645,6 +648,7 @@ function restorePrefs() {
 }
 
 /* ---------- 启动 ---------- */
+document.querySelectorAll('.switch-track').forEach((t) => t.classList.add('ripple'));
 mountSliders();  // 必须先于 restorePrefs()/fillSlider()，否则视图还没挂上
 recall = stats.bindRecallPrompt(dom.snack, (kind) => {
   scheduler.recordRecall(kind);

@@ -116,6 +116,13 @@ Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_s
 `LocalNotifications` 分支会在插件存在时自动启用，无需改业务代码。
 
 
+## 第 14 轮 · UI 全盘审查
+
+见 `docs/AUDIT-R14.md`：滑块离散点按真源 `tickRadius=@null` 撤掉；
+老版 `.ripple-ink` 换官方 material-web 状态层涟漪；
+滑块按压只保留竖柄 `scaleY(.88)` 缩小，周边涟漪全删。
+16 个落点逐个裁决，不留单点补丁。
+
 ## 第 13 轮 · 版本号与构建指纹
 
 Pages 站点由 `scripts/assemble-site.py` 装配，所有本地资源引用注入内容

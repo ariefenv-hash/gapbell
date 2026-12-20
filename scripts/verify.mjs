@@ -35,7 +35,7 @@ for (const k of ['.ico-check', '.ico-close', 'svg viewBox="0 0 16 16"'])
   check(html.includes(k) || read('css/custom.css').includes(k), `图标 ${k}`);
 const css = read('css/custom.css');
 for (const k of ['--md-sys-color-', 'backdrop-filter', 'prefers-reduced-motion',
-  'font-variant-numeric: tabular-nums', 'clip-path: polygon', 'ripple-ink',
+  'font-variant-numeric: tabular-nums', 'clip-path: polygon', '@property --ripple-scale',
   'min-height: 44px', '100dvh', '::-webkit-slider-thumb', '.slider-shell'])
   check(css.includes(k), `custom.css ${k}`);
 check(!css.includes('@keyframes orb'), 'custom.css 不藏逐帧形变');
@@ -118,8 +118,13 @@ check(gap === '6dp' && stop === '4dp' && side === '16dp',
   `真源 gap=6dp / stop=4dp / sidePadding=16dp（实得 ${gap}/${stop}/${side}）`);
 check(styleItem(slStyles, S, 'trackInsideCornerSize') === '2dp', '真源内侧圆角 2dp');
 check(styleItem(slStyles, S, 'haloColor') === '#00FFFFFF', '真源 halo 透明（涟漪是 Web 侧补强）');
+check(styleItem(slStyles, S, 'tickRadiusActive') === '@null' &&
+      styleItem(slStyles, S, 'tickRadiusInactive') === '@null',
+  '真源：M3 tickRadius @null —— 默认无整排刻度');
+check(styleItem(slStyles, 'Base.Widget.MaterialComponents.Slider', 'tickRadiusActive') === '@dimen/mtrl_slider_tick_radius',
+  '真源：1dp 刻度只属 M2 legacy');
 check(bs.includes('maybeDrawStopIndicator') && bs.includes('isOverlappingThumb'),
-  '真源：stop 只在末端、tick 跳过 thumb 附近');
+  '真源：stop 只在末端、drawTicks 是可选能力');
 
 // CSS/JS 与真源一致
 for (const k of [`--gap: ${gap.replace('dp', 'px')}`, `--track-side: ${side.replace('dp', 'px')}`,
@@ -130,11 +135,61 @@ for (const k of [`--gap: ${gap.replace('dp', 'px')}`, `--track-side: ${side.repl
 const MAIN = read('js/main.js');
 check(MAIN.includes('const SL = { side: 16, gap: 6, thumb: 4, track: 16 }'),
   'JS 几何常量与真源一致（16/6/4/16）');
-check(MAIN.includes('SL.gap + SL.thumb / 2'), 'JS tick 跳过阈值 = gap + thumbWidth/2（同 isOverlappingThumb）');
-check(MAIN.includes('Math.floor((max - min) / step) + 1'), 'tick 坐标由 step 推导，不是固定 10% 点阵');
+check(MAIN.includes('SL.gap + SL.thumb / 2'), 'JS stop 重叠阈值 = gap + thumbWidth/2（同 drawStopIndicator）');
+check(!MAIN.includes('Math.floor((max - min) / step)'), 'JS 不再按 step 生成整排离散点');
 check(!CSS_TEXT.includes('10% 16px repeat-x'), '不再铺自造的 10% 等距点阵');
-check(CSS_TEXT.includes('.sl-halo') && CSS_TEXT.includes('.sl-ink') && MAIN.includes('spawnRipple'),
-  '触控涟漪（滑块 halo/ink + 全控件 ripple）');
+check(!CSS_TEXT.includes('.sl-ticks') && !MAIN.includes("make('sl-ticks')"),
+  '离散点容器与生成逻辑已整体删除');
+check(MAIN.includes('tickRadiusActive / tickRadiusInactive'),
+  'JS 注明真源 @null 口径与第 14 轮更正');
+// ===== 第 14 轮全盘审查：涟漪版本 + 按压反馈的唯一裁决 =====
+// 新版 = 官方 material-web ripple.css 状态层（实验田 archives 内同款）。
+// 精确值从真源抄录后固化为断言，不再自引用「我写下了什么」。
+const RIPPLE_TRUTH = {
+  props: ['--ripple-scale', '--ripple-hover-opacity', '--ripple-press-opacity', '--ripple-x', '--ripple-y'],
+  hover: '8%', press: '10%', pressTransition: '100ms linear',
+  pressAnim: 'ripple-press forwards 450ms cubic-bezier(0.2, 0, 0, 1)',
+  release: 'ripple-release 375ms linear', minPress: 225,
+};
+check(RIPPLE_TRUTH.props.every((k) => CSS_TEXT.includes(`@property ${k}`)),
+  '新版涟漪：5 个 @property 百分比属性齐');
+check(CSS_TEXT.includes('--ripple-color: currentColor'),
+  '新版涟漪色用官方 currentColor（随各控件 on-* 自适应）');
+check(CSS_TEXT.includes(`--ripple-hover-opacity: ${RIPPLE_TRUTH.hover}`), '新版涟漪 hover 8%');
+check(CSS_TEXT.includes(`--ripple-press-opacity: ${RIPPLE_TRUTH.press}`), '新版涟漪 press 10%');
+check(CSS_TEXT.includes(`--ripple-press-transition: --ripple-press-opacity ${RIPPLE_TRUTH.pressTransition}`),
+  '新版涟漪 press 过渡 100ms linear');
+check(CSS_TEXT.includes(`--ripple-animation: ${RIPPLE_TRUTH.pressAnim}`), '新版涟漪 press 450ms');
+check(CSS_TEXT.includes(`--ripple-animation: ${RIPPLE_TRUTH.release}`), '新版涟漪 release 375ms');
+check(CSS_TEXT.includes('radial-gradient(circle at var(--ripple-x) var(--ripple-y)'),
+  '新版涟漪：触点 radial-gradient 状态层（非 span 扩散）');
+check(CSS_TEXT.includes('@keyframes ripple-press') && CSS_TEXT.includes('@keyframes ripple-release'),
+  '新版涟漪：press/release 两个 keyframes');
+check(MAIN.includes(`RIPPLE_PRESS_MS = ${RIPPLE_TRUTH.minPress}`),
+  'JS 短点击保底 225ms（同 setupRipple）');
+check(MAIN.includes('activateRipple') && MAIN.includes("--ripple-x"),
+  'JS 激活新版状态层并注入触点');
+check(MAIN.includes("x.animationName === 'ripple-press'"), 'JS 重播 press 动画（同 setupRipple）');
+// 老版涟漪零残留（代码层，注释里的历史说明除外）
+check(!CSS_TEXT.includes('.ripple-ink {') && !CSS_TEXT.includes('@keyframes ripple-out'),
+  '老版 .ripple-ink span 扩散已删');
+check(!CSS_TEXT.includes('.sl-halo {') && !CSS_TEXT.includes('.sl-ink {'),
+  '滑块周边 halo/ink 涟漪已删');
+check(!MAIN.includes("className = 'ripple-ink'") && !MAIN.includes("className = 'sl-ink'"),
+  'JS 不再生成任何涟漪 span');
+check(!MAIN.includes('spawnRipple'), '老版 spawnRipple 已退役');
+// 滑块按压：只竖柄缩小
+check(CSS_TEXT.includes('.slider-shell.is-pressed .sl-thumb { transform: scaleY(0.88); }'),
+  '滑块按压只竖柄缩小 scaleY(.88)');
+check(!CSS_TEXT.includes('scaleY(1.06)') && !CSS_TEXT.includes('scaleY(1.10)'),
+  '不再有放大/缩放过度的旧反馈');
+check(MAIN.includes("shell.classList.add('is-pressed')"), 'JS 按压仅切 is-pressed 类');
+// background 简写不得清掉状态层
+check(!/\.ripple[^{}]*\{[^}]*background:\s/.test(CSS_TEXT.replace(/--ripple[^;]*;/g, '')),
+  '.ripple 规则内无 background 简写');
+check(CSS_TEXT.includes('background-color: var(--md-sys-color-surface-container-high)') &&
+      CSS_TEXT.includes('background-color: var(--md-sys-color-primary); box-shadow: none;'),
+  '开关轨道用 background-color，保住 background-image 状态层');
 
 // 纪律 3：扁平化
 check(CSS_TEXT.includes('--scrim: #080a0f'), '暗场完全不透明，不透出主界面');

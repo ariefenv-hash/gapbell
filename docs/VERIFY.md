@@ -4,14 +4,14 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，225 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，249 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
 | 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
 | 频谱 | `node scripts/verify-audio-spectrum.mjs` | FFT/Welch 倍频程斜率：白 0 / 粉 -3 / 棕 -6 dB/oct、雨滴共振带、低频壁炉感，36 项 |
 | 站点 | `python3 scripts/assemble-site.py` + `node scripts/verify-site.mjs` | `_site` 内容版本化装配：缓存击穿、引用闭合、指纹可见、源码↔站点一致，24 项 |
-| 线上形态 | `BASE_URL=http://127.0.0.1:8932/ NO_STUB=1 node scripts/browser-verify.mjs` | 对装配后的 `_site` 跑完整真浏览器套件，91 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，91 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，91 项 |
+| 线上形态 | `BASE_URL=http://127.0.0.1:8932/ NO_STUB=1 node scripts/browser-verify.mjs` | 对装配后的 `_site` 跑完整真浏览器套件，99 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，99 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，99 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
@@ -49,6 +49,28 @@
 「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
 `browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
 Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
+
+## 第 14 轮：UI 全盘精修（离散点 / 涟漪版本 / 滑块按压）
+
+`docs/AUDIT-R14.md` 是全盘审查清单（16 个落点逐个裁决）。要点：
+
+- **删离散点**：`slider/styles.xml` 的 `tickRadiusActive/Inactive=@null` →
+  官方 M3 滑块无整排刻度；第 12 轮按 step 自造的 23 个点整体删除，
+  `.sl-ticks` 容器/生成逻辑/CSS 全删，只留末端 1 个 4dp stop indicator。
+- **换新版涟漪**：第 12 轮的 `.ripple-ink` 老式 span 扩散退役，改官方
+  material-web `ripple.css` 状态层（实验田 archives 内同款）：5 个 `@property`、
+  双层 radial-gradient、hover 8% / press 10%、press 450ms / release 375ms、
+  触点 `--ripple-x/y`、`currentColor` 自适应、`MINIMUM_PRESS_MS=225`、
+  键盘触发走中心。CSS 里**重复的两份**旧涟漪段全部清掉。
+  `.ripple` 元素上的 `background` 简写改 `background-color`，避免清掉状态层。
+- **滑块按压只缩小**：删 `.sl-halo`/`.sl-ink` 周边涟漪，
+  `scaleY(0.88)` 一处缩小，JS 只切 `is-pressed` 类。
+- 范围裁剪如实标注：实验田 WebGL2 framework/systemui 着色器引擎未移植，
+  本工具取同源官方 CSS 状态层口径，不冒充逐帧精确。
+
+验证：静态 249 / 状态机 30 / 循环噪声 110 / 频谱 36 / 站点 24 /
+真 Chrome 97（源码）与 99（装配站点真外联）全绿；新增按压态、涟漪态、
+滑块放大等自查截图，均放大后逐张 read 才交付。
 
 ## 第 13 轮：Pages「部署成功但页面没变」的缓存击穿
 
