@@ -4,14 +4,14 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，249 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，257 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
 | 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
 | 频谱 | `node scripts/verify-audio-spectrum.mjs` | FFT/Welch 倍频程斜率：白 0 / 粉 -3 / 棕 -6 dB/oct、雨滴共振带、低频壁炉感，36 项 |
 | 站点 | `python3 scripts/assemble-site.py` + `node scripts/verify-site.mjs` | `_site` 内容版本化装配：缓存击穿、引用闭合、指纹可见、源码↔站点一致，24 项 |
-| 线上形态 | `BASE_URL=http://127.0.0.1:8932/ NO_STUB=1 node scripts/browser-verify.mjs` | 对装配后的 `_site` 跑完整真浏览器套件，99 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，99 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，99 项 |
+| 线上形态 | `BASE_URL=http://127.0.0.1:8932/ NO_STUB=1 node scripts/browser-verify.mjs` | 对装配后的 `_site` 跑完整真浏览器套件，105 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，103 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，103 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
@@ -49,6 +49,27 @@
 「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
 `browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
 Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
+
+## 第 15 轮：离散点误判更正（固定段完整、首尾不越界）
+
+`docs/AUDIT-R15.md` 是当前口径，更正 R14 §1.1 的「整体删除」结论。
+
+- **撤回误判**：`tickRadius*=@null` 是 `Widget.Material3.Slider` 的**样式默认值**
+  而非禁令；`BaseSlider.drawTicks()` 在应用显式指定半径时启用，真源另有
+  `tickColorActive/Inactive` 与 `mtrl_slider_tick_min_spacing=8dp`。
+  按用户产品语义显式启用：点阵对应 `step`，表达「固定段 / 离散档位」，
+  区别于无级调节。删到只剩末端 1 个点等于把语义删没了。
+- **修真正的 bug**：第 12 轮 `cx=0` 与 `cx=trackW` 的 r=2 圆各有一半
+  落在 16dp 全圆角轨道之外，`.sl-stop` 同样越界 2px —— 即用户说的
+  「两端的那个点超出了滑块的底层的区域」。现坐标内缩 `[r, trackW-r]`，
+  stop 改 `margin-left:-4px`，实测 `minX=0 / maxX≤trackW / stop 右缘=轨道右端`。
+- 中间固定段完整保留：按 step 推导档数、8dp 最小间距抽稀、active/inactive
+  双色、thumb ±8dp 避让、末端与 stop 去重、按压态不消失。
+- 第 14 轮的涟漪版本 / 竖柄缩小 / 开关裁决**不变**。
+
+验证：静态 257 / 状态机 30 / 循环噪声 110 / 频谱 36 / 站点 24 /
+真 Chrome 103（源码）与 105（装配站点真外联）全绿；新增固定段密集档位
+放大截图，逐张 read 后交付。
 
 ## 第 14 轮：UI 全盘精修（离散点 / 涟漪版本 / 滑块按压）
 

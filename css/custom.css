@@ -270,14 +270,18 @@ body.no-lucide i[data-lucide] { display: none; }
    BaseSlider.java  maybeDrawStopIndicator(): 只在**轨道末端**画 1 个 4dp 圆点；
      drawInactiveTracks(): 轨道在 thumb 两侧各留 thumbTrackGapSize=6dp 断开，
      断口内侧圆角 trackInsideCornerSize=2dp，外侧为全圆角。
-   ★ tickRadiusActive / tickRadiusInactive = @null：官方 M3 滑块**没有整排刻度**，
-     drawTicks() 只在应用显式指定 tick 半径时才启用（M2 legacy 才有 1dp 刻度）。
-     第 12 轮误把能力当默认画了 23 个点，第 14 轮按真源撤掉。
+   ★ tickRadiusActive / tickRadiusInactive = @null 是**样式默认值**，不是禁令：
+     BaseSlider.drawTicks() 在应用显式指定 tick 半径时启用，真源另有
+     tickColorActive/Inactive 与 mtrl_slider_tick_min_spacing=8dp。
+     第 15 轮按用户产品语义显式启用：点阵对应 step，表达「固定段 / 离散档位」，
+     区别于无级调节；首尾点内缩 r=2 进轨道圆角内，不再越出底层区域。
 
    版本裁决：之前用的 16dp / 4×44dp / 4dp 都来自 1.14.0 的 Widget.Material3.Slider，
    **没有抄错版本**。真正错的是只读了 tokens.xml 就自行发明「整条轨道铺 10% 等距点阵」，
    又漏了 6dp 断口、2dp 内圆角、16dp 侧边距与 step 推导的 tick 坐标。
-   现在改为：原生 range 作透明交互层 + DOM 视图按真源几何绘制（Web 近似口径见 docs/VERIFY.md）。 */
+   现在改为：原生 range 作透明交互层 + DOM 视图按真源几何绘制（Web 近似口径见 docs/VERIFY.md）。
+   第 15 轮修正：第 14 轮把 @null 误读成「不该有刻度」而全删，用户裁决保留中间
+   固定段、只需修两端点越界；详见 docs/AUDIT-R15.md。 */
 
 .slider-shell {
   position: relative; height: 48px; width: 100%;
@@ -302,9 +306,11 @@ body.no-lucide i[data-lucide] { display: none; }
   background: var(--md-sys-color-secondary-container);
   border-radius: 2px 8px 8px 2px;
 }
+.sl-ticks { position: absolute; top: 50%; transform: translateY(-50%);
+  left: var(--track-side); height: 16px; pointer-events: none; z-index: 2; }
 .sl-stop {
   position: absolute; top: 50%; left: calc(100% - var(--track-side));
-  width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
+  width: 4px; height: 4px; margin: -2px 0 0 -4px; border-radius: 50%;
   background: var(--md-sys-color-on-secondary-container);
   pointer-events: none; z-index: 2;
 }

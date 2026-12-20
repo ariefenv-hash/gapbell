@@ -116,6 +116,12 @@ Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_s
 `LocalNotifications` 分支会在插件存在时自动启用，无需改业务代码。
 
 
+## 第 15 轮 · 固定段滑块
+
+见 `docs/AUDIT-R15.md`：离散点是**固定段档位**说明，不是多余装饰；
+撤回 R14 的全删结论，恢复按 step 的点阵，并修首尾两点与 stop
+越出轨道底层区域的问题。涟漪/开关/按压裁决不变。
+
 ## 第 14 轮 · UI 全盘审查
 
 见 `docs/AUDIT-R14.md`：滑块离散点按真源 `tickRadius=@null` 撤掉；

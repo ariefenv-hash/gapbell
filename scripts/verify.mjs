@@ -120,11 +120,16 @@ check(styleItem(slStyles, S, 'trackInsideCornerSize') === '2dp', '真源内侧�
 check(styleItem(slStyles, S, 'haloColor') === '#00FFFFFF', '真源 halo 透明（涟漪是 Web 侧补强）');
 check(styleItem(slStyles, S, 'tickRadiusActive') === '@null' &&
       styleItem(slStyles, S, 'tickRadiusInactive') === '@null',
-  '真源：M3 tickRadius @null —— 默认无整排刻度');
+  '真源：M3 tickRadius @null 是样式默认值（非禁令）');
+check(styleItem(slStyles, S, 'tickColorActive') === '@color/m3_slider_active_tick_marks_color' &&
+      styleItem(slStyles, S, 'tickColorInactive') === '@color/m3_slider_inactive_tick_marks_color',
+  '真源：M3 仍提供 tickColorActive/Inactive（drawTicks 可显式启用）');
+check(read('docs/reference/mdc-1.14.0/slider-dimens.xml').includes('mtrl_slider_tick_min_spacing">8dp'),
+  '真源：tick 最小间距 8dp');
 check(styleItem(slStyles, 'Base.Widget.MaterialComponents.Slider', 'tickRadiusActive') === '@dimen/mtrl_slider_tick_radius',
   '真源：1dp 刻度只属 M2 legacy');
 check(bs.includes('maybeDrawStopIndicator') && bs.includes('isOverlappingThumb'),
-  '真源：stop 只在末端、drawTicks 是可选能力');
+  '真源：stop 只在末端、drawTicks 是应用可显式启用的能力');
 
 // CSS/JS 与真源一致
 for (const k of [`--gap: ${gap.replace('dp', 'px')}`, `--track-side: ${side.replace('dp', 'px')}`,
@@ -136,12 +141,23 @@ const MAIN = read('js/main.js');
 check(MAIN.includes('const SL = { side: 16, gap: 6, thumb: 4, track: 16 }'),
   'JS 几何常量与真源一致（16/6/4/16）');
 check(MAIN.includes('SL.gap + SL.thumb / 2'), 'JS stop 重叠阈值 = gap + thumbWidth/2（同 drawStopIndicator）');
-check(!MAIN.includes('Math.floor((max - min) / step)'), 'JS 不再按 step 生成整排离散点');
+// ===== 第 15 轮：固定段点阵（用户裁决），撤回第 14 轮「全删」结论 =====
+check(MAIN.includes('Math.floor((max - min) / step) + 1'), 'JS 按 step 推导固定段档数');
+check(CSS_TEXT.includes('.sl-ticks') && MAIN.includes("make('sl-ticks')"),
+  '离散点容器与生成逻辑齐备');
 check(!CSS_TEXT.includes('10% 16px repeat-x'), '不再铺自造的 10% 等距点阵');
-check(!CSS_TEXT.includes('.sl-ticks') && !MAIN.includes("make('sl-ticks')"),
-  '离散点容器与生成逻辑已整体删除');
-check(MAIN.includes('tickRadiusActive / tickRadiusInactive'),
-  'JS 注明真源 @null 口径与第 14 轮更正');
+check(MAIN.includes('const R = 2, inset = R;') && MAIN.includes('trackW - 2 * inset'),
+  '点阵坐标内缩 r，首尾圆完整落在轨道内');
+check(MAIN.includes('Math.ceil(8 / spacing)'), '按真源 tick 最小间距 8dp 抽稀');
+check(MAIN.includes('Math.abs(x - fill) <= overlap') &&
+      MAIN.includes('stopVisible && Math.abs(x - (trackW - 2)) <= 4'),
+  '跳过 thumb 附近 ±8dp、末端由 stop 表达避免叠点');
+check(MAIN.includes('tickColorActive / Inactive') && MAIN.includes('const c = x < fill ? onPrimary : onSecondary'),
+  '按真源 tickColorActive/Inactive 双色');
+check(CSS_TEXT.includes('margin: -2px 0 0 -4px'), 'stop indicator 内缩 4px，不越出轨道底层');
+check(MAIN.includes('第 15 轮（用户裁决）') && MAIN.includes('默认关闭'),
+  'JS 注明第 15 轮口径：@null 是默认关闭而非禁令');
+check(has('docs/AUDIT-R15.md'), '第 15 轮全盘审查文档');
 // ===== 第 14 轮全盘审查：涟漪版本 + 按压反馈的唯一裁决 =====
 // 新版 = 官方 material-web ripple.css 状态层（实验田 archives 内同款）。
 // 精确值从真源抄录后固化为断言，不再自引用「我写下了什么」。

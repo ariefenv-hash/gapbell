@@ -307,12 +307,19 @@ dom.btnPreview.addEventListener('click', runPreview);
  *   trackSidePadding=16dp / trackHeight=16dp / thumb 4×44dp /
  *   thumbTrackGapSize=6dp / trackInsideCornerSize=2dp / trackStopIndicatorSize=4dp
  *
- * 第 14 轮更正：Widget.Material3.Slider 把 tickRadiusActive / tickRadiusInactive
- * 都设为 **@null** —— BaseSlider.drawTicks() 是「应用显式指定 tick 半径才启用」的
- * 能力，不是默认行为；M3 默认只有 maybeDrawStopIndicator() 在轨道末端画 1 个
- * 4dp 点（M2 legacy 才有 @dimen/mtrl_slider_tick_radius=1dp 的整排刻度，
- * 且它的 trackStopIndicatorSize=0dp）。第 12 轮把能力当默认，按 step 自造了
- * 23 个离散点，被用户指出「首当其冲就是滑块上的离散点」，本轮按真源撤掉。
+ * 第 15 轮（用户裁决）：离散刻度**必须保留**，且首尾两点要收进轨道内。
+ *   - tickRadiusActive/Inactive=@null 是 Widget.Material3.Slider 的**样式默认值**，
+ *     不是禁令：BaseSlider.drawTicks() 在应用显式指定 tick 半径时启用，
+ *     真源另有 tickColorActive/Inactive 与 mtrl_slider_tick_min_spacing=8dp。
+ *     本工具按用户产品语义**显式启用**该能力：点阵与 step 一一对应，
+ *     表达「固定段 / 离散档位」，区别于无级连续调节。第 14 轮误把
+ *     「默认关闭」当成「不该有」而全删，是上一类根因的反向翻车。
+ *   - 第 12 轮的真实 UI 缺陷是**两端点越界**：cx=0 与 cx=trackW 的 r=2 圆，
+ *     各有一半落在 16dp 高全圆角轨道之外；用户原话「两端的那个点，它超出了
+ *     滑块的底层的区域」。本轮把点阵坐标内缩到 [r, trackW-r]，并修
+ *     .sl-stop 同款越界，中间段完整保留。
+ *   - 真源 maybeDrawStopIndicator() 仍保留：仅 value<max 时末端 1 个 4dp 点；
+ *     与末端 tick 重叠时由 stop 表达、跳过该 tick，避免两点叠一起。
  */
 const sliderViews = new Map();
 const SL = { side: 16, gap: 6, thumb: 4, track: 16 };
@@ -320,18 +327,40 @@ const SL = { side: 16, gap: 6, thumb: 4, track: 16 };
 function paintSlider(el) {
   const v = sliderViews.get(el);
   if (!v) return;
-  const { shell, stop } = v;
+  const { shell, ticksHolder, stop } = v;
   const trackW = Math.max(1, shell.clientWidth - SL.side * 2);
   const min = Number(el.min), max = Number(el.max), val = Number(el.value);
   const ratio = max > min ? (val - min) / (max - min) : 0;
   const fill = ratio * trackW;
   shell.style.setProperty('--fill', fill + 'px');
 
-  // 唯一保留的刻度语义：末端 4dp stop indicator。
-  // 条件同 BaseSlider.maybeDrawStopIndicator() —— 仅当 value < max 时绘制；
-  // drawStopIndicator() 再按 ±(gap + thumbWidth/2)=±8dp 跳过与 thumb 重叠的情形。
-  const overlap = SL.gap + SL.thumb / 2;
-  stop.hidden = !(val < max && Math.abs(trackW - fill) > overlap);
+  const cs = getComputedStyle(shell);
+  const onPrimary = cs.getPropertyValue('--md-sys-color-on-primary').trim() || '#2a1e0e';
+  const onSecondary = cs.getPropertyValue('--md-sys-color-on-secondary-container').trim() || '#d6dbea';
+  const overlap = SL.gap + SL.thumb / 2; // isOverlappingThumb 的 ±8dp 阈值
+  const stopVisible = val < max && Math.abs(trackW - fill) > overlap;
+  stop.hidden = !stopVisible; // maybeDrawStopIndicator(): 仅 value<max 时末端一点
+
+  // 显式启用 drawTicks()：按 step 推导固定段，坐标内缩进轨道圆角内。
+  // r=2（4dp，同 trackStopIndicatorSize）为应用层指定的 tick 半径；
+  // 内缩 inset=r 保证首尾圆完整落在 [0, trackW] 的 16dp 全圆角轨道内。
+  const R = 2, inset = R;
+  const span = Math.max(0, trackW - 2 * inset);
+  const step = Math.max(1, Number(el.step) || 1);
+  const count = Math.floor((max - min) / step) + 1;
+  // 真源 mtrl_slider_tick_min_spacing=8dp：过密时抽稀，避免连成实线
+  const spacing = count > 1 ? span / (count - 1) : span;
+  const stride = spacing > 0 ? Math.max(1, Math.ceil(8 / spacing)) : 1;
+  let marks = '';
+  for (let i = 0; i < count; i += stride) {
+    const x = count > 1 ? inset + (i / (count - 1)) * span : trackW / 2;
+    if (Math.abs(x - fill) <= overlap) continue;             // 跳过 thumb 附近
+    if (stopVisible && Math.abs(x - (trackW - 2)) <= 4) continue; // 末端由 stop 表达
+    const c = x < fill ? onPrimary : onSecondary;            // tickColorActive / Inactive
+    marks += `<circle cx="${x.toFixed(2)}" cy="8" r="${R}" fill="${c}"/>`;
+  }
+  ticksHolder.style.width = trackW + 'px';
+  ticksHolder.innerHTML = `<svg width="${trackW}" height="16" viewBox="0 0 ${trackW} 16" aria-hidden="true">${marks}</svg>`;
 }
 
 function mountSliders() {
@@ -346,9 +375,10 @@ function mountSliders() {
     };
     make('sl-track sl-track-active');
     make('sl-track sl-track-inactive');
+    const ticksHolder = make('sl-ticks');
     const stop = make('sl-stop');
     make('sl-thumb');
-    const view = { el, shell, stop };
+    const view = { el, shell, ticksHolder, stop };
     sliderViews.set(el, view);
 
     // 按压反馈：只让竖柄等比缩小（CSS scaleY(.88)），不叠加周边涟漪

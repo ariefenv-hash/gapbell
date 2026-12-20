@@ -201,10 +201,27 @@ const ensureDebug = async (want) => {
     '断口内侧圆角 2dp、外侧全圆角');
   check(geo.thumb.w === 4 && geo.thumb.h === 44, `手柄 4×44dp（${geo.thumb.w}×${geo.thumb.h}）`);
   check(Math.abs(geo.thumb.l - (16 + geo.fill - 2)) < 1.5, '手柄中心与 value 对齐');
-  // 真源：Widget.Material3.Slider 的 tickRadiusActive/Inactive = @null，
-  // 官方 M3 滑块没有整排离散点，只有末端一个 stop indicator。
-  check(geo.circles.length === 0, `活动轨无离散点（实得 ${geo.circles.length} 个）`);
-  check(Math.abs(geo.stop.l - (geo.shellW - 16 - 2)) < 1.5, 'stop indicator 在轨道末端');
+  // 第 15 轮：固定段点阵（用户裁决），量真实几何边界
+  const expectedCount = Math.floor((geo.max - geo.min) / geo.step) + 1;
+  const stride = Math.max(1, Math.ceil(8 / ((geo.trackW - 4) / (expectedCount - 1))));
+  const xs = geo.circles.map((c) => c.x);
+  const minX = Math.min(...xs.map((x, i) => x - geo.circles[i].r));
+  const maxX = Math.max(...xs.map((x, i) => x + geo.circles[i].r));
+  check(geo.circles.length > 5, `固定段点阵存在（实得 ${geo.circles.length} 个）`);
+  check(geo.circles.length <= Math.ceil(expectedCount / stride),
+    `按 step 推导并按 8dp 抽稀（档数 ${expectedCount} / stride ${stride}）`);
+  check(minX >= -0.01 && maxX <= geo.trackW + 0.01,
+    `首尾圆完整落在轨道内 [0, ${geo.trackW}]（实得 ${minX.toFixed(2)} ~ ${maxX.toFixed(2)}）`);
+  check(xs[0] === geo.circles[0].r, `首点圆心内缩 r=${geo.circles[0].r}（实得 ${xs[0]}）`);
+  check(geo.circles.some((c) => c.x < geo.fill) && geo.circles.some((c) => c.x > geo.fill),
+    '中间固定段在活动轨/非活动轨两侧都有分布');
+  check(geo.circles.every((c) => Math.abs(c.x - geo.fill) > 8 - 0.01),
+    'thumb ±8dp 内无点（isOverlappingThumb）');
+  check(geo.circles.every((c) => c.fill === '#2a1e0e' || c.fill === '#d6dbea'),
+    'tickColorActive/Inactive 双色');
+  check(Math.abs(geo.stop.l - (geo.shellW - 16 - 4)) < 1.5 &&
+        geo.stop.l + geo.stop.w <= geo.shellW - 16 + 0.01,
+    'stop indicator 内缩 4px 且不越出轨道底层');
 
   // 真源 Switch：可见圆 = 32dp 盒子 × scale；checked 24dp / unchecked 16dp / pressed 28dp
   await ensureDebug(false);
@@ -276,7 +293,7 @@ const ensureDebug = async (want) => {
   check(!(await page.evaluate(() => document.getElementById('btn-start').classList.contains('is-press'))),
     '225ms 短点击保底后移除 .is-press（同 setupRipple MINIMUM_PRESS_MS）');
 
-  // 滑块：按压只竖柄缩小，无周边涟漪、无离散点
+  // 滑块：按压只竖柄缩小，无周边涟漪；固定段点阵保持完整
   const slPress = await page.evaluate(() => new Promise((res) => {
     const sh = document.getElementById('set-focus').closest('.slider-shell');
     const th = sh.querySelector('.sl-thumb');
@@ -296,7 +313,7 @@ const ensureDebug = async (want) => {
   const sy = Number((slPress.transform.match(/matrix\(1, 0, 0, ([\d.]+)/) || [])[1]);
   check(sy > 0.86 && sy < 0.9, `竖柄只做 scaleY(.88) 缩小（实得 ${sy}）`);
   check(slPress.ink === 0, '滑块周边无任何涟漪/光晕');
-  check(slPress.circles === 0, '活动轨无整排离散点（tickRadius @null）');
+  check(slPress.circles > 5, `按压态固定段点阵仍完整（${slPress.circles} 个）`);
   check(slPress.stop === 1, '仅末端 1 个 4dp stop indicator');
   await page.evaluate(() => document.getElementById('set-focus')
     .dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })));
@@ -427,8 +444,8 @@ if (/^[0-9a-f]{10}$/.test(stamp)) {
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机 30 项 · 静态自检 249 项 · 循环噪声 110 项 · 频谱 36 项 · 站点 24 项`);
-notes.push('真源派生断言 / 真实 DOM 几何 / 新版状态层涟漪 / 滑块只缩小 / 双端弹窗 专项');
+notes.push(`状态机 30 项 · 静态自检 257 项 · 循环噪声 110 项 · 频谱 36 项 · 站点 24 项`);
+notes.push('真源派生断言 / 真实 DOM 几何 / 新版状态层涟漪 / 固定段不越界 / 滑块只缩小 / 双端弹窗 专项');
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);
 for (const n of notes) console.log('  · ' + n);
