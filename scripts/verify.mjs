@@ -23,6 +23,9 @@ for (const k of ['@tailwindcss/browser@4', 'gsap@3.13.0/dist/gsap.min.js', 'unpk
   'Noto+Sans+SC', 'Inter', 'type="module" src="js/main.js"',
   'btn-preview', 'micro-veil', 'snack', 'modal-settings', 'modal-stats',
   'duck-toggle', 'sl-rain', 'sl-pink', 'sl-brown']) check(html.includes(k), `index.html ${k}`);
+check((html.match(/class="switch-icon"/g) || []).length === 3, '三处 Switch 均有勾叉图标');
+check(!html.includes('orbGrad') && !html.includes('radialGradient'), '光球无径向渐变高光');
+check(html.includes('fill="rgba(232,184,119,.16)"'), '光球为扁平纯色圆盘');
 
 const css = read('css/custom.css');
 for (const k of ['--md-sys-color-', 'backdrop-filter', 'prefers-reduced-motion',
@@ -30,6 +33,27 @@ for (const k of ['--md-sys-color-', 'backdrop-filter', 'prefers-reduced-motion',
   'min-height: 44px', '100dvh', '::-webkit-slider-thumb', 'linear-gradient(to right'])
   check(css.includes(k), `custom.css ${k}`);
 check(!css.includes('@keyframes orb'), 'custom.css 不藏逐帧形变');
+
+// 纪律 1：Switch 手柄必须正圆等比，不得改 width 拉伸成椭圆；两态要有勾叉
+for (const k of ['width: 52px; height: 32px', 'width: 32px; height: 32px',
+                 'transform: translateX(0) scale(.75)', 'transform: translateX(20px) scale(1)',
+                 '.switch-icon', 'mtrl_switch_thumb_size=32dp',
+                 'mtrl_switch_thumb_icon_size=16dp'])
+  check(css.includes(k), `M3E Switch 令牌 ${k}`);
+check(!/switch-track::after[^}]*width:\s*20px/.test(css.replace(/\n/g,'')), 'Switch 手柄不靠改 width 拉伸');
+
+// 纪律 2：Slider 必须 M3E 16dp 粗轨道 + 4×44dp 细竖条手柄，不是原生换皮
+for (const k of ['height: 16px; border-radius: 8px', 'width: 4px; height: 44px',
+                 'margin-top: -14px', 'stop_indicator_size=4dp',
+                 'active_handle_width=4dp / _height=44dp', '--md-sys-color-secondary-container'])
+  check(css.includes(k), `M3E Slider 令牌 ${k}`);
+check(!css.includes('width: 18px; height: 18px; margin-top: -6.5px'), '不再用默认圆点滑块');
+
+// 纪律 3：扁平化，去拟物高光
+check(css.includes('--scrim: #080a0f'), '暗场完全不透明，不透出主界面');
+check(!css.includes('radial-gradient(circle, rgba(232,184,119,.10)'), 'halo 无球面径向渐变');
+check(!css.includes('box-shadow: 0 0 60px'), 'halo-core 无发光高光');
+check(!css.includes('box-shadow: 0 0 14px'), 'brand-mark 无发光高光');
 
 const sch = read('js/scheduler.js');
 for (const k of ["IDLE: 'IDLE'", "FOCUS: 'FOCUS'", "MICRO_BREAK: 'MICRO_BREAK'",
@@ -50,6 +74,11 @@ for (const k of ['AudioContext', 'playBreakStart', 'playBreakEnd', 'playSessionC
   'DUCK_OUT_S = 0.8', 'DUCK_IN_S = 1.2', 'setDuckEnabled', 'cleanupCues',
   '西藏颂钵', '禅意木鱼', '清晨水滴', '_noiseBuffer', 'loop = true'])
   check(au.includes(k), `audio ${k}`);
+for (const k of ['generateLoopNoise', 'LOOP_FADE_SECONDS', 'd[len + i] * (1 - w) + d[i] * w',
+                 '循环 crossfade', 'Float32Array'])
+  check(au.includes(k), `循环噪声 ${k}`);
+check(!au.includes('d[i] *= f'), '不再用首尾淡到 0 制造凹陷');
+check(has('scripts/verify-audio-loop.mjs'), '循环噪声数值测试存在');
 
 const vf = read('js/vfx.js');
 for (const k of ['window.gsap', 'startBreathing', 'showMicroBreak', 'hideMicroBreak',
@@ -76,7 +105,8 @@ for (const k of ["new Worker(new URL('./timer-worker.js'", 'document.title =',
 for (const k of ['deploy-pages.yml', 'build-apk.yml'])
   check(has('.github/workflows/' + k), `workflow ${k}`);
 const dp = read('.github/workflows/deploy-pages.yml');
-for (const k of ['_site', 'upload-pages-artifact', 'deploy-pages', 'timer-worker.js'])
+for (const k of ['_site', 'upload-pages-artifact', 'deploy-pages', 'timer-worker.js',
+                 'verify-audio-loop.mjs'])
   check(dp.includes(k), `pages ${k}`);
 const ba = read('.github/workflows/build-apk.yml');
 for (const k of ['cap add android', 'cap sync android', 'assembleDebug',

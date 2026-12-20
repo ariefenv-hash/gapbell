@@ -10,11 +10,11 @@
 
 ```
 index.html              极简护眼深色主界面
-css/custom.css          磨砂玻璃 / 优雅滑块 / 暗场遮罩 / 等宽数字 / reduced-motion
+css/custom.css          磨砂玻璃 / M3E 滑块与开关 / 扁平暗场 / 等宽数字 / reduced-motion
 js/main.js              胶水层：title / 隐藏倒计时 / 快捷键 / 预览 / Wake Lock / 通知
 js/scheduler.js         状态机 + 随机调度器（Date.now() 绝对时间戳差值）
 js/timer-worker.js      独立 Worker，每 200ms 心跳
-js/audio.js             纯 Web Audio：双提示音盲辨 / 3 音色 / 3 通道白噪音 / Ducking
+js/audio.js             纯 Web Audio：双提示音盲辨 / 3 音色 / 无缝循环白噪音 / Ducking
 js/vfx.js               GSAP 呼吸光环 / 暗场进度光球 / 状态弹性过渡
 js/stats.js             localStorage + Chart.js + 回神盲打
 ```
@@ -33,6 +33,14 @@ GSAP / Chart.js / Lucide 都写了降级路径（WAAPI / 纯文本 / 文字兜�
 对齐 `md3e-try` 的 `--md-sys-color-*` 角色、状态层 `0.08/0.12/0.12`、
 M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurface 的 CSS 版、
 以及 R53 考证过的**折角 snackbar**（用于「回神盲打」6 秒小条）。
+
+**组件回源 MDC-Android 1.14.0**：
+Switch 用 `materialswitch/tokens.xml` 的 52×32dp track、`mtrl_switch_thumb_size=32dp`
+与 `mtrl_switch_thumb_icon_size=16dp`，手柄只做等比 `scale` 不拉伸，
+未选中 × / 选中 ✓ 两态图标齐全；Slider 用 `slider/tokens.xml` 的
+`inactive_track_height=16dp`、`active_handle 4×44dp`、`stop_indicator_size=4dp`，
+是粗轨细竖条而非原生换皮。stop 点阵与 6dp leading space 属**Web 近似**，未冒充逐值精确。
+整体扁平化：光球无径向渐变高光、无发光 `box-shadow`，暗场完全不透明。
 
 **严格遵守实验田根目录 `形状库与加载器滥用禁令.md`**：
 不引入 35 形状库、不铺背景拼贴、不给形状绑语义、不加载 `M3LoadingIndicator`
@@ -60,6 +68,9 @@ M3E 大圆角四档、`springPresets` 的 k=200 ζ=0.6 近似、AospRippleSurfac
 三套音色：西藏颂钵 / 禅意木鱼 / 清晨水滴，设置面板可试听。
 
 三通道程序化白噪音（温柔雨声 / 深海粉红噪 / 温暖棕噪）各自独立音量 + 主静音；
+循环用 50ms **crossfade** 把头部渐变回波形，使 `out[0]` 是 `out[len-1]` 的下一帧，
+不再是「首尾各自淡到 0」造成的每 4 秒一次音量凹陷与滤波器状态跳变
+（`generateLoopNoise()` 纯函数，由 `scripts/verify-audio-loop.mjs` 数值核验）；
 微休息时 0.8s 平滑淡出至当前音量 35%，结束 1.2s 回升（可开关）。
 所有渐变统一用 `linearRampToValueAtTime` / `exponentialRampToValueAtTime` 防咔哒声，
 进入 FOCUS 与重置时 `cleanupCues()` 淡出仍在响的提示音，不硬切、不泄漏节点。

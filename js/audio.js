@@ -20,6 +20,68 @@ const TIMBRES = {
   drop: { label: '清晨水滴', partials: [1, 2.02], amps: [1, 0.18], base: 520, decay: 0.85, type: 'sine' },
 };
 
+/** 循环 crossfade 长度（50ms）：足够长以抹平滤波器/积分器的状态差异。 */
+const LOOP_FADE_SECONDS = 0.05;
+
+/**
+ * 生成一段「首尾真正无缝」的循环噪声，返回 Float32Array。
+ *
+ * 旧做法把首尾各自淡到 0：循环点虽然不爆音，却每 4 秒出现一次可听的
+ * 音量凹陷；对粉噪/棕噪还叠加了滤波器状态、积分器 last 的瞬间跳变。
+ *
+ * 正确做法是 **循环 crossfade**：多生成 fade 个样本，把头部 fade 段
+ * 从「尾部状态的延续」渐变回原始头部。于是 out[0] === 原始 d[len]
+ * （即 d[len-1] 的下一帧），与循环边界 out[len-1] === d[len-1] 严格连续；
+ * 头部 fade 段则把这个尾部状态平滑带回原来的波形，状态差异被混合掉而不是切断。
+ *
+ * 纯函数、不依赖 AudioContext，便于 scripts/verify-audio-loop.mjs 做数值验证。
+ */
+export function generateLoopNoise(kind, sampleRate, seconds = BUFFER_SECONDS) {
+  const len = Math.floor(sampleRate * seconds);
+  const fade = Math.max(64, Math.floor(sampleRate * LOOP_FADE_SECONDS));
+  const n = len + fade;
+  const d = new Float32Array(n);
+  const clamp = (v) => (v > 1 ? 1 : v < -1 ? -1 : v);
+
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+  for (let i = 0; i < n; i++) {
+    const white = Math.random() * 2 - 1;
+    let v;
+    if (kind === 'rain') {
+      // 一阶低通白噪 + 稀疏雨滴脉冲
+      b0 = b0 * 0.86 + white * 0.14;
+      v = b0 * 1.9;
+      if (Math.random() < 0.00035) v += (Math.random() * 2 - 1) * 0.5;
+    } else if (kind === 'pink') {
+      // Paul Kellet 粉红噪近似
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      v = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    } else {
+      // 棕噪：白噪积分，低频壁炉感
+      last = (last + 0.02 * white) / 1.02;
+      v = last * 3.4;
+    }
+    d[i] = clamp(v);
+  }
+
+  const out = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    if (i < fade) {
+      const w = i / fade;
+      out[i] = d[len + i] * (1 - w) + d[i] * w;
+    } else {
+      out[i] = d[i];
+    }
+  }
+  return out;
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -56,42 +118,9 @@ export class AudioEngine {
 
   _noiseBuffer(kind) {
     const rate = this.ctx.sampleRate;
-    const len = Math.floor(rate * BUFFER_SECONDS);
-    const buf = this.ctx.createBuffer(1, len, rate);
-    const d = buf.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
-    // 首尾 12ms 交叉淡化，循环点无接缝爆音
-    const fade = Math.floor(rate * 0.012);
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      let v;
-      if (kind === 'rain') {
-        // 一阶低通白噪 + 稀疏雨滴脉冲
-        b0 = b0 * 0.86 + white * 0.14;
-        v = b0 * 1.9;
-        if (Math.random() < 0.00035) v += (Math.random() * 2 - 1) * 0.5;
-      } else if (kind === 'pink') {
-        // Paul Kellet 粉红噪近似
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
-        v = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-        b6 = white * 0.115926;
-      } else {
-        // 棕噪：白噪积分，低频壁炉感
-        last = (last + 0.02 * white) / 1.02;
-        v = last * 3.4;
-      }
-      d[i] = Math.max(-1, Math.min(1, v));
-    }
-    for (let i = 0; i < fade; i++) {
-      const f = i / fade;
-      d[i] *= f;
-      d[len - 1 - i] *= f;
-    }
+    const data = generateLoopNoise(kind, rate, BUFFER_SECONDS);
+    const buf = this.ctx.createBuffer(1, data.length, rate);
+    buf.getChannelData(0).set(data);
     return buf;
   }
 

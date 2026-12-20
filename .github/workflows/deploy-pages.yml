@@ -32,6 +32,9 @@ jobs:
       - name: Scheduler numerical checks
         run: node scripts/verify-scheduler.mjs
 
+      - name: Loop-noise seamlessness checks
+        run: node scripts/verify-audio-loop.mjs
+
       - name: ES module syntax check
         run: |
           for f in js/*.js; do node --check "$f"; done

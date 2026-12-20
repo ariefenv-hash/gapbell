@@ -127,6 +127,69 @@ check(!(await page.locator('#modal-stats').isVisible()), 'Esc 退出弹窗');
 await page.click('#btn-reset');
 check((await D()).state === 'IDLE', '重置回 IDLE');
 
+// ===== 纪律专项：正圆手柄 / 勾叉 / M3E 滑块 / 扁平无高光 =====
+await page.click('#btn-settings');
+await page.waitForTimeout(400);
+{
+  const sw = await page.evaluate(() => {
+    const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
+    const cs = getComputedStyle(track, '::after');
+    return {
+      thumbW: cs.width, thumbH: cs.height, radius: cs.borderRadius,
+      trackW: getComputedStyle(track).width, trackH: getComputedStyle(track).height,
+      icon: !!track.querySelector('.switch-icon'),
+      transform: cs.transform,
+    };
+  });
+  check(sw.thumbW === sw.thumbH, `Switch 手柄正圆 ${sw.thumbW}/${sw.thumbH}`);
+  check(sw.thumbW === '32px', 'Switch 手柄 32px 基准（scale 等比，不拉伸）');
+  check(sw.trackW === '52px' && sw.trackH === '32px', 'Switch 轨道 52×32');
+  check(sw.icon === true, 'Switch 带勾叉图标容器');
+
+  // checked 态：手柄仍正圆、图标位移与手柄同步
+  await page.locator('label.switch-row:has(#set-debug)').click();
+  const on = await page.evaluate(() => {
+    const track = document.querySelector('label.switch-row:has(#set-debug) .switch-track');
+    const cs = getComputedStyle(track, '::after');
+    return { w: cs.width, h: cs.height, t: cs.transform,
+             iconT: getComputedStyle(track.querySelector('.switch-icon')).transform };
+  });
+  check(on.w === on.h && on.w === '32px', 'checked 手柄仍为正圆（无拉伸）');
+  check(on.iconT !== 'none', 'checked 勾图标随手柄位移');
+  await page.locator('label.switch-row:has(#set-debug)').click();
+
+  // Chrome 不暴露 ::-webkit-slider-* 伪元素的 computed style，按同源 CSS 规则核验
+  const sl = await page.evaluate(() => {
+    let track = null, thumb = null;
+    for (const ss of document.styleSheets) {
+      let rules; try { rules = ss.cssRules; } catch (_) { continue; }
+      for (const r of rules) {
+        if (r.selectorText === '.slider::-webkit-slider-runnable-track') track = r.style;
+        if (r.selectorText === '.slider::-webkit-slider-thumb') thumb = r.style;
+      }
+    }
+    return { trackH: track && track.height, thumbW: thumb && thumb.width,
+             thumbH: thumb && thumb.height, thumbRadius: thumb && thumb.borderRadius };
+  });
+  check(sl.trackH === '16px', `M3E 滑块轨道 16px (${sl.trackH})`);
+  check(sl.thumbW === '4px' && sl.thumbH === '44px', `M3E 细竖条手柄 4×44 (${sl.thumbW}×${sl.thumbH})`);
+  check(sl.thumbRadius === '2px', '手柄非原生圆点');
+
+  const flat = await page.evaluate(() => ({
+    orbGrad: !!document.getElementById('orbGrad'),
+    radial: document.querySelectorAll('radialGradient').length,
+    fill: document.querySelector('.orb-fill').getAttribute('fill'),
+    scrim: getComputedStyle(document.documentElement).getPropertyValue('--scrim').trim(),
+    coreShadow: getComputedStyle(document.querySelector('.halo-core')).boxShadow,
+  }));
+  check(flat.orbGrad === false && flat.radial === 0, '暗场无球面径向渐变高光');
+  check(flat.fill.startsWith('rgba(') && !flat.fill.includes('url('), '光球为扁平纯色');
+  check(flat.scrim === '#080a0f', '暗场完全不透明，主界面不透出');
+  check(flat.coreShadow === 'none', 'halo-core 无发光高光');
+}
+await page.click('#modal-settings [data-close]');
+await page.waitForTimeout(400);
+
 // 响应式：4 视口无横向溢出
 for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
   await page.setViewportSize(v);
@@ -142,7 +205,7 @@ for (const v of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { wid
 check(pageErrors.length === 0, `pageerror 0 (${pageErrors.join(' | ')})`);
 check(httpBad.length === 0, `HTTP>=400 0 (${httpBad.join(' | ')})`);
 notes.push(NO_STUB ? `真实外联：GSAP/Lucide/Chart.js 加载，失败 ${failed.length} 条` : `外联 stub 模式，拦截 ${failed.length} 条`);
-notes.push(`状态机数值测试 30 项 · 静态自检 141 项`);
+notes.push(`状态机 30 项 · 静态自检 170 项 · 循环噪声 110 项`);
 
 console.log(`\n  浏览器 ${ok.length} 项 / 失败 ${bad.length}`);
 for (const n of notes) console.log('  · ' + n);

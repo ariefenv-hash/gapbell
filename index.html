@@ -105,7 +105,7 @@
           </div>
           <label class="switch-row">
             <input type="checkbox" id="duck-toggle" checked />
-            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-icon"></span></span>
             <span>微休息时自动闪避（世界安静 10 秒）</span>
           </label>
         </div>
@@ -117,14 +117,9 @@
   <div class="micro-veil" id="micro-veil" hidden aria-hidden="true">
     <div class="micro-orb">
       <svg viewBox="0 0 200 200" class="orb-svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="orbGrad" cx="50%" cy="45%" r="60%">
-            <stop offset="0%" stop-color="#ffe8c4" stop-opacity="0.95" />
-            <stop offset="60%" stop-color="#e8b877" stop-opacity="0.42" />
-            <stop offset="100%" stop-color="#e8b877" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-        <circle class="orb-fill" cx="100" cy="100" r="62" fill="url(#orbGrad)" />
+        <!-- 扁平化：纯色圆盘 + 细描边，不用径向渐变球面高光 -->
+        <circle class="orb-fill" cx="100" cy="100" r="62"
+                fill="rgba(232,184,119,.16)" stroke="rgba(232,184,119,.30)" stroke-width="1" />
         <circle class="orb-track" cx="100" cy="100" r="74" fill="none" stroke="rgba(255,232,196,.14)" stroke-width="1.5" />
         <circle class="orb-progress" id="orb-progress" cx="100" cy="100" r="74" fill="none"
                 stroke="#e8b877" stroke-width="2.5" stroke-linecap="round"
@@ -185,8 +180,8 @@
           </div>
         </div>
 
-        <label class="switch-row"><input type="checkbox" id="set-debug" /><span class="switch-track" aria-hidden="true"></span><span>调试：显示下次随机提示倒计时</span></label>
-        <label class="switch-row"><input type="checkbox" id="set-notify" /><span class="switch-track" aria-hidden="true"></span><span>允许系统通知（可选）</span></label>
+        <label class="switch-row"><input type="checkbox" id="set-debug" /><span class="switch-track" aria-hidden="true"><span class="switch-icon"></span></span><span>调试：显示下次随机提示倒计时</span></label>
+        <label class="switch-row"><input type="checkbox" id="set-notify" /><span class="switch-track" aria-hidden="true"><span class="switch-icon"></span></span><span>允许系统通知（可选）</span></label>
         <div class="quick-facts" id="quick-facts"></div>
       </div>
       <div class="modal-foot">

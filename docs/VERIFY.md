@@ -4,14 +4,48 @@
 
 | 层 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 静态 | `node scripts/verify.mjs` | 目录 / 外联资源 / 状态机锚点 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，141 项 |
+| 静态 | `node scripts/verify.mjs` | 目录 / 外联 / 状态机 / 音频 / 视觉 / 统计 / 纪律 / 工程接线，170 项 |
 | 数值 | `node scripts/verify-scheduler.mjs` | 配置校验、随机边界、末尾保护全链路、暂停冻结、后台对齐、预设，30 项 |
-| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，45 项 |
-| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，45 项 |
+| 音频 | `node scripts/verify-audio-loop.mjs` | 三通道 × 5 轮：循环点连续 / 无静音凹陷 / 无 NaN / 旧实现凹陷对照，110 项 |
+| 浏览器 | `node scripts/browser-verify.mjs` | 真 Chrome + Playwright，58 项 |
+| 主路径 | `NO_STUB=1 node scripts/browser-verify.mjs` | 不拦截外联，真实 GSAP / Chart.js / Lucide，58 项 |
 
 浏览器脚本需要本地静态服务（ES Module 与 Worker 不能用 `file://`）：
 `python3 -m http.server 8931 --bind 127.0.0.1`；
 若 Playwright 不在默认位置，用 `PLAYWRIGHT_PATH=/abs/path/to/playwright/index.mjs` 指定。
+
+## 第 10 轮：用户真机截图指出的四处「没踩纪律」
+
+回源真源：**MDC-Android 1.14.0** `materialswitch/{tokens,dimens}.xml`、
+`slider/tokens.xml`，以及实验田根目录 `形状库与加载器滥用禁令.md` 的扁平化口径。
+
+1. **Switch 手柄被拉伸、无勾叉**。旧实现 checked 态把 `::after` 的 `width` 从 16px
+   改成 20px，正圆变椭圆；且两态都没有图标。官方：
+   `m3_comp_switch_track_width=52dp / _height=32dp`、
+   `mtrl_switch_thumb_size=32dp`、`mtrl_switch_thumb_icon_size=16dp`，
+   且 `md.comp.switch` 有 selected / unselected 两组 icon。
+   改为 32px 正圆基准 + `scale(.75)`/`scale(1)` 等比切换 + `translateX(20px)` 位移，
+   图标未选中 × / 选中 ✓ 用纯 CSS 线段拼出，位移与手柄同步。
+2. **滑块是原生换皮**。旧实现 5px 细轨 + 18px 圆点，正是 M3 旧样式而非 M3E。
+   官方 `m3_comp_slider_inactive_track_height=16dp`、
+   `m3_comp_slider_active_handle_width=4dp / _height=44dp`、
+   `m3_comp_slider_stop_indicator_size=4dp`。改为 16px 圆角粗轨 +
+   4×44px 细竖条手柄（`margin-top:-14px` 居中）+ 等距 stop 点阵。
+   **诚实标注为 Web 近似**：6dp leading space 未逐值复刻、点阵为近似。
+3. **光球拟物高光**。旧 `radialGradient#orbGrad` 让暗场中央像 3D 球，
+   `.halo-core` / `.brand-mark` 还有发光 `box-shadow`，与扁平化 UI 冲突。
+   删掉径向渐变与发光，改纯色圆盘 + 细描边 + 扁平进度环；halo 三层也改纯色描边圆环；
+   `--scrim` 提到 `#080a0f` 完全不透明，主界面不再透出。
+4. **白噪音不是无缝衔接**。旧做法把首尾各自淡到 0，循环点每 4 秒一次
+   可听的音量凹陷；粉噪滤波器状态、棕噪积分器 `last` 还在循环点瞬间跳变。
+   改为真正的**循环 crossfade**：多生成 50ms 样本，把头部 fade 段从
+   「尾部状态的延续」渐变回原始头部，使 `out[0]` 是 `out[len-1]` 的下一帧。
+   抽出纯函数 `generateLoopNoise()` 供 `verify-audio-loop.mjs` 数值核验。
+
+`scripts/verify.mjs` 为这四条各加了防回归断言（含「不得靠改 width 拉伸」
+「不得用默认圆点」「不得有 orbGrad / 发光 box-shadow」「不得有 d[i] *= f」），
+`browser-verify.mjs` 加了正圆手柄 / 勾叉 / 16px 轨道 / 4×44 手柄 / 扁平暗场的真浏览器断言。
+Chrome 不暴露 `::-webkit-slider-*` 伪元素的 computed style，滑块部分按同源 CSS 规则核验。
 
 ## 已验证为真 bug 并修复的两处
 
